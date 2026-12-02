@@ -18,6 +18,12 @@
                                         put the room back to a saved file (undo)
      node sf.js backups                 list automatic backups
 
+   Dev To-Do (the team's coding tracker, same as the Dev To-Do tab):
+     node sf.js todos [category] [--all|--done]      open tasks (or all / done) with ids
+     node sf.js todo add "<category>" "<task>" [--prio=high|med|low] [--status=..] [--notes=".."]
+     node sf.js todo set <id> [--status=todo|progress|redo|test|blocked|done] [--prio=..] [--notes=".."] [--text=".."]
+     node sf.js todo done <id> ["note"]
+
    Every apply/restore first saves a full backup to ~/.storyforge/backups/.
    The invite code is the room password. It is stored only in
    ~/.storyforge/config.json on this PC. Never commit or paste it publicly.
@@ -30,9 +36,12 @@ const CONFIG = path.join(HOME, 'config.json');
 const BACKUPS = path.join(HOME, 'backups');
 const COLS = ['meta', 'acts', 'nodes', 'characters', 'flags', 'todos'];
 const ORDERED = ['acts', 'characters', 'flags'];
-const EDITABLE = ['acts', 'nodes', 'characters', 'flags'];
+const EDITABLE = ['acts', 'nodes', 'characters', 'flags', 'todos'];
+const STATUSES = {todo: 'To do', progress: 'In progress', redo: 'Needs redo', test: 'Needs testing', blocked: 'Blocked', done: 'Done'};
+const PRIOS = {high: 'High', med: 'Med', low: 'Low'};
 const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 
+process.stdout.on('error', e => { if (e.code !== 'EPIPE') throw e; }); // output piped into "head" must never abort a write
 function die(msg){ console.error('ERROR: ' + msg); process.exit(1); }
 function uid(p){ return p + '_' + Math.random().toString(36).slice(2, 8); }
 
@@ -183,6 +192,11 @@ function itemDoc(col, x){
     const initial = type === 'number' ? (+x.initial || 0) : (x.initial === true || x.initial === 'true');
     return {id: x.id, name: String(x.name || '').replace(/\W/g, ''), type, initial, desc: x.desc || '', order: x.order};
   }
+  if (col === 'todos'){
+    if (x.status && !STATUSES[x.status]) die(`Bad status "${x.status}" on todo ${x.id}. Use one of: ${Object.keys(STATUSES).join(', ')}.`);
+    if (x.prio && !PRIOS[x.prio]) die(`Bad prio "${x.prio}" on todo ${x.id}. Use one of: ${Object.keys(PRIOS).join(', ')}.`);
+    return {id: x.id, cat: x.cat || 'General', text: x.text || '', status: x.status || 'todo', prio: x.prio || 'med', notes: x.notes || '', seq: typeof x.seq === 'number' ? x.seq : 0};
+  }
   throw new Error(col);
 }
 
@@ -201,13 +215,13 @@ function itemDoc(col, x){
    (giving "choices" replaces that node's whole choice list). A new id creates the item.
    Pick readable ids for new things (n_reyes_surrender, ch_reyes, act_2) so choices can point at them.
    Deleting a node clears choices that pointed at it (same as the web app); deleting an act deletes its nodes. */
-async function apply(file, dry, force){
-  const ch = JSON.parse(fs.readFileSync(file, 'utf8'));
+async function apply(file, dry, force, given){
+  const ch = given || JSON.parse(fs.readFileSync(file, 'utf8'));
   const raw = await loadRoom(), S = toProject(raw);
   const writes = [], touched = new Set(), summary = [];
   const del = ch.delete || {};
 
-  for (const col of Object.keys(ch)) if (![...EDITABLE, 'title', 'delete'].includes(col)) die(`Unknown key "${col}" in ${file}. Allowed: title, acts, nodes, characters, flags, delete.`);
+  for (const col of Object.keys(ch)) if (![...EDITABLE, 'title', 'delete'].includes(col)) die(`Unknown key "${col}" in ${file}. Allowed: title, acts, nodes, characters, flags, todos, delete.`);
   for (const col of Object.keys(del)) if (!EDITABLE.includes(col)) die(`Cannot delete "${col}". Allowed: ${EDITABLE.join(', ')}.`);
 
   if (typeof ch.title === 'string' && ch.title !== S.meta.title){ S.meta.title = ch.title; writes.push(upsertW('meta', 'project', {title: ch.title})); summary.push(`title -> "${ch.title}"`); }
@@ -234,6 +248,22 @@ async function apply(file, dry, force){
     const act = S.acts.find(a => a.id === S.nodes[id].actId);
     if (act && !act.start){ act.start = id; summary.push(`        act ${act.id} start -> ${id} (it had none)`); }
   }
+  // to-do upserts (new ones go to the top of their list, like "+ Task" in the web app)
+  (ch.todos || []).forEach((x, k) => {
+    if (x.id && !ID_RE.test(x.id)) die(`Bad todo id "${x.id}" (use letters, numbers, _ and -).`);
+    const i = x.id ? S.todos.findIndex(t => t.id === x.id) : -1;
+    if (i >= 0){ S.todos[i] = {...S.todos[i], ...x}; summary.push(`changed todos/${x.id}  ${S.todos[i].text}${x.status ? `  [${STATUSES[x.status] || x.status}]` : ''}`); }
+    else {
+      if (!x.text) die('A new to-do needs "text".');
+      const t = {status: 'todo', prio: 'med', notes: '', ...x, id: x.id || uid('t'), seq: typeof x.seq === 'number' ? x.seq : -Date.now() + k};
+      S.todos.push(t); summary.push(`added   todos/${t.id}  [${t.cat || 'General'}] ${t.text}`);
+    }
+  });
+  for (const id of del.todos || []){
+    if (!S.todos.some(t => t.id === id)) die(`Cannot delete todos/${id}: no such task.`);
+    S.todos = S.todos.filter(t => t.id !== id); summary.push(`deleted todos/${id}`);
+  }
+
   // deletes
   const removeNode = id => {
     Object.values(S.nodes).forEach(n => n.choices.forEach(c => { if (c.target === id){ c.target = ''; touched.add(n.id); } }));
@@ -262,6 +292,11 @@ async function apply(file, dry, force){
     const want = {}; S[col].forEach(x => want[x.id] = itemDoc(col, x));
     for (const [id, d] of Object.entries(want)) if (JSON.stringify(d) !== JSON.stringify(itemDoc(col, {...raw[col][id], id, order: raw[col][id]?.order}))) writes.push(upsertW(col, id, d));
     for (const id of Object.keys(raw[col])) if (!want[id]) writes.push(deleteW(col, id));
+  }
+  {
+    const want = {}; S.todos.forEach(t => want[t.id] = itemDoc('todos', t));
+    for (const [id, d] of Object.entries(want)) if (!raw.todos[id] || JSON.stringify(d) !== JSON.stringify(itemDoc('todos', {...raw.todos[id], id}))) writes.push(upsertW('todos', id, d));
+    for (const id of Object.keys(raw.todos)) if (!want[id]) writes.push(deleteW('todos', id));
   }
   for (const id of Object.keys(raw.nodes)) if (!S.nodes[id]) writes.push(deleteW('nodes', id));
   for (const id of touched) if (S.nodes[id]) writes.push(upsertW('nodes', id, nodeDoc(S.nodes[id])));
@@ -320,7 +355,7 @@ function charName(S, id){ return S.characters.find(c => c.id === id)?.name || (i
 async function main(){
   const [cmd, ...args] = process.argv.slice(2);
   const flag = f => args.includes(f), pos = args.filter(a => !a.startsWith('--'));
-  if (!cmd || cmd === 'help' || cmd === '--help'){ console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(2, 24).join('\n').replace(/^ {3}/gm, '')); return; }
+  if (!cmd || cmd === 'help' || cmd === '--help'){ const src = fs.readFileSync(__filename, 'utf8'); console.log(src.slice(src.indexOf('\n', src.indexOf('=====')) + 1, src.indexOf('=====', src.indexOf('=====') + 80)).replace(/^ {3}/gm, '').replace(/\s+$/, '')); return; }
 
   if (cmd === 'join'){
     if (!pos[0]) die('Usage: node sf.js join <invite code>');
@@ -378,6 +413,36 @@ async function main(){
   }
   if (cmd === 'apply'){ if (!pos[0]) die('Usage: node sf.js apply <changes.json> [--dry-run] [--force]'); return apply(pos[0], flag('--dry-run'), flag('--force')); }
   if (cmd === 'restore'){ if (!pos[0]) die('Usage: node sf.js restore <file.json> [--force]'); return restore(pos[0], flag('--force')); }
+  if (cmd === 'todos'){
+    const S = toProject(await loadRoom());
+    const which = flag('--all') ? 'all' : flag('--done') ? 'done' : 'open';
+    const cat = pos[0] ? pos[0].toLowerCase() : '';
+    const rank = {high: 0, med: 1, low: 2};
+    const list = S.todos.filter(t => (which === 'all' || (which === 'done' ? t.status === 'done' : t.status !== 'done')) && (!cat || (t.cat || '').toLowerCase().includes(cat)));
+    const done = S.todos.filter(t => t.status === 'done').length;
+    console.log(`Dev To-Do: ${done}/${S.todos.length} done. Showing ${which}${cat ? ` in "${pos[0]}"` : ''}: ${list.length}`);
+    [...new Set(list.map(t => t.cat))].forEach(c => {
+      console.log(`\n${c}`);
+      list.filter(t => t.cat === c).sort((a, b) => rank[a.prio] - rank[b.prio] || (a.seq ?? 0) - (b.seq ?? 0)).forEach(t =>
+        console.log(`  [${t.id}] ${(STATUSES[t.status] || t.status).padEnd(13)} ${(PRIOS[t.prio] || t.prio).padEnd(4)} ${t.text}${t.notes ? `  (${t.notes})` : ''}`));
+    });
+    return;
+  }
+  if (cmd === 'todo'){
+    // node sf.js todo add "<category>" "<text>" [--prio=high|med|low] [--status=...] [--notes="..."]
+    // node sf.js todo set <id> [--status=...] [--prio=...] [--notes="..."] [--text="..."] [--cat="..."]
+    // node sf.js todo done <id> ["note"]
+    const opt = k => { const a = args.find(x => x.startsWith(`--${k}=`)); return a === undefined ? undefined : a.slice(k.length + 3); };
+    const fields = {}; ['status', 'prio', 'notes', 'text', 'cat'].forEach(k => { if (opt(k) !== undefined) fields[k] = opt(k); });
+    const [sub, a1, a2] = pos;
+    let t;
+    if (sub === 'add'){ if (!a1 || !a2) die('Usage: node sf.js todo add "<category>" "<task text>" [--prio=high] [--status=todo] [--notes="..."]'); t = {cat: a1, text: a2, ...fields}; }
+    else if (sub === 'set'){ if (!a1 || !Object.keys(fields).length) die('Usage: node sf.js todo set <id> --status=progress [--prio=..] [--notes=".."] [--text=".."]'); t = {id: a1, ...fields}; }
+    else if (sub === 'done'){ if (!a1) die('Usage: node sf.js todo done <id> ["note"]'); t = {id: a1, status: 'done', ...(a2 ? {notes: a2} : {})}; }
+    else die('Usage: node sf.js todo add|set|done ...  (see "node sf.js help")');
+    if (t.id){ const S = toProject(await loadRoom()); if (!S.todos.some(x => x.id === t.id)) die(`No task "${t.id}". Use "node sf.js todos --all" to see ids.`); }
+    return apply(null, flag('--dry-run'), flag('--force'), {todos: [t]});
+  }
   if (cmd === 'backups'){
     if (!fs.existsSync(BACKUPS)) return console.log('No backups yet.');
     fs.readdirSync(BACKUPS).sort().forEach(f => console.log(path.join(BACKUPS, f)));

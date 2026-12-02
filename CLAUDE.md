@@ -33,6 +33,8 @@ node sf.js join <invite code>
 | `node sf.js export [file]` | The whole story as `.storyforge.json`. This is the same as "Save file" and is the file Unreal loads. |
 | `node sf.js apply changes.json --dry-run` | Preview a change. **Always run this first.** |
 | `node sf.js apply changes.json` | Write the change. A full backup is saved first, to `~/.storyforge/backups/`. |
+| `node sf.js todos [category] [--all]` | The Dev To-Do list (open tasks by default) with ids. |
+| `node sf.js todo add / set / done ...` | Add a task, change its status, prio or notes, or mark it done. See the Dev To-Do section below. |
 | `node sf.js restore <backup>` | Undo: put the room back to a saved file. This replaces everything for everyone, so ask your user first. |
 
 ### The `changes.json` format
@@ -67,7 +69,20 @@ node sf.js join <invite code>
 5. **Keep human writing.** Don't rewrite lines teammates wrote unless asked. Put suggestions in the node's `notes`, or ask.
 6. **Story content stays original.** The game is inspired by the age of sail. It is not a copy of any existing game's characters or plot.
 7. **Use the design doc.** The big story plan (the "Fever Crown" plot, factions, characters) lives in the game's design doc. StoryForge holds the actual lines. If the two disagree, ask your user.
-8. **Don't use the Dev To-Do tab.** The game's development status is tracked elsewhere.
+8. **Keep the Dev To-Do current.** See the next section.
+
+## Dev To-Do: the team's coding tracker
+The **Dev To-Do** tab is the shared list of what still needs doing on the game's code, and everyone on the team sees it. Keep it true:
+- **Before you start coding work:** run `node sf.js todos` to see what's open.
+- **When you start a task:** `node sf.js todo set <id> --status=progress`.
+- **When it builds but your user hasn't checked it in game:** `--status=test`, with a note on how to test (console command, what to look for).
+- **Only when your user says it works in game:** `node sf.js todo done <id> "confirmed <date>"`. A clean build does **not** count as done.
+- **New work or new problems your user reports:** `node sf.js todo add "<category>" "<task>" --prio=high|med|low --notes="..."`.
+- **Categories in use:** Housekeeping, Damage & combat, Ocean & water, Sails & rigging, Ship handling, Next big systems, Story in game. Add a new one only if nothing fits.
+- **Statuses:** `todo`, `progress`, `test` (needs testing), `redo`, `blocked` (waiting on a decision; say whose in the note), `done`.
+- **Keep it short:** one task = one thing someone can finish. Write in plain words for people who don't code.
+- **Where details go:** the detailed technical log stays in the game repo (`Docs/DevLog.md`). The To-Do is the short team-facing list. Update both.
+- **Many changes at once:** use `apply` with a `"todos": [...]` list (same fields: `id`, `cat`, `text`, `status`, `prio`, `notes`; delete with `"delete": {"todos": [...]}`).
 
 ## Changing the website itself
 The website is `index.html` in this repo, as one file. Pushing to `main` updates the site for everyone within about a minute.
