@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StoryForge — Branching Story Editor</title>
+<style>
+:root{--bg:#14161b;--panel:#1b1e25;--panel2:#232731;--line:#2f3440;--text:#e6e8ee;--muted:#9aa1b1;--accent:#7aa2ff;--good:#5fd38d;--warn:#f0b54a;--bad:#ff6b6b;--info:#8ab4f8}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:14px/1.45 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header .logo{font-weight:700;color:var(--accent);margin-right:4px}
+header input.title{font-size:15px;font-weight:600;background:transparent;border:1px solid transparent;color:var(--text);padding:4px 6px;width:220px;border-radius:6px}
+header input.title:hover,header input.title:focus{border-color:var(--line);background:var(--bg)}
+nav{display:flex;gap:2px;margin:0 8px}
+.tab{background:transparent;border:0;color:var(--muted);padding:7px 11px;border-radius:6px;cursor:pointer;font:inherit}
+.tab:hover{background:var(--panel2);color:var(--text)}
+.tab.on{background:var(--panel2);color:var(--text);box-shadow:inset 0 -2px 0 var(--accent)}
+.spacer{flex:1}
+#saved{color:var(--muted);font-size:12px;min-width:70px;text-align:right}
+main{flex:1;display:flex;overflow:hidden}
+.col{border-right:1px solid var(--line);overflow:auto;padding:10px;flex-shrink:0}
+.grow{flex:1;min-width:0}
+.colhead{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer;font:inherit;font-size:13px}
+button:hover{border-color:var(--accent)}
+button.pri{background:var(--accent);color:#0d1220;border-color:var(--accent);font-weight:600}
+button.danger:hover{border-color:var(--bad);color:var(--bad)}
+button.xs{padding:1px 7px;font-size:12px}
+input,select,textarea{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 7px;font:inherit;width:100%}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+input[type=checkbox]{width:auto}
+input[type=color]{padding:0;height:30px;width:44px}
+textarea{resize:vertical;min-height:90px}
+label.f{display:block;font-size:12px;color:var(--muted);margin:10px 0 3px}
+.item{padding:7px 9px;border-radius:7px;cursor:pointer;border:1px solid transparent;margin-bottom:3px}
+.item:hover{background:var(--panel2)}
+.item.sel{background:var(--panel2);border-color:var(--accent)}
+.itemtitle{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.muted{color:var(--muted)}.small{font-size:12px}
+.row{display:flex;gap:6px;align-items:center}
+.badge{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:9px;margin-right:4px;vertical-align:middle;letter-spacing:.3px}
+.b-off{background:var(--panel2);color:var(--muted)}
+.b-start{background:#284a2f;color:var(--good)}.b-end{background:#4a2a3a;color:#ff9ccf}.b-warn{background:#4a3c1e;color:var(--warn)}.b-bad{background:#4a2222;color:var(--bad)}.b-info{background:#22324a;color:var(--info)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+.choice{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:8px;margin-bottom:8px}
+.choice .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.empty{color:var(--muted);padding:40px;text-align:center}
+h2{margin:0 0 10px;font-size:17px}h3{margin:16px 0 8px;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+a.link{color:var(--accent);cursor:pointer;text-decoration:none}a.link:hover{text-decoration:underline}
+/* flowchart */
+.flowbar{display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.flowbar select{width:auto}
+.flowwrap{overflow:auto;flex:1;background-image:radial-gradient(#262a33 1px,transparent 1px);background-size:20px 20px}
+.flowcanvas{position:relative}
+.flowcanvas svg{position:absolute;left:0;top:0}
+.fnode{position:absolute;width:210px;height:96px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:7px 9px;cursor:pointer;overflow:hidden;font-size:12px}
+.fnode:hover{border-color:var(--accent)}
+.fnode.start{border-color:var(--good)}.fnode.end{border-color:#ff9ccf}.fnode.dead{border-color:var(--warn)}.fnode.orphan{opacity:.65;border-style:dashed}
+.fnode .t{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fnode .x{color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* play */
+.playmain{max-width:760px;margin:0 auto;padding:20px}
+.logline{color:var(--muted);border-left:2px solid var(--line);padding:4px 10px;margin:4px 0;font-size:13px}
+.logline b{color:var(--text)}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin:14px 0}
+.speaker{font-weight:700;margin-bottom:6px}
+.stage .txt{font-size:16px;line-height:1.6;white-space:pre-wrap}
+.pchoice{display:block;width:100%;text-align:left;padding:10px 12px;margin:6px 0;font-size:14px}
+.pchoice.locked{opacity:.45;cursor:not-allowed}
+.pchoice .meta{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+table{border-collapse:collapse;width:100%}
+td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{color:var(--muted);font-weight:600;font-size:12px}
+.issue{display:flex;gap:10px;align-items:center;padding:7px 10px;border-radius:7px;background:var(--panel);margin-bottom:4px;border:1px solid var(--line)}
+.progress{height:8px;background:var(--panel2);border-radius:5px;overflow:hidden}
+.progress>div{height:100%;background:var(--good)}
+.todo td input{border-color:transparent;background:transparent}.todo td input:hover,.todo td input:focus{border-color:var(--line);background:var(--bg)}
+.todo select{width:auto;padding:3px 5px;font-size:12px}
+.st-done td{opacity:.5}.st-done td .ttext{text-decoration:line-through}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.help{font-size:12px;color:var(--muted);margin-top:4px}
+code{background:var(--panel2);padding:1px 5px;border-radius:4px;font-size:12px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--accent);padding:8px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">◆ StoryForge</span>
+  <input class="title" id="gtitle" title="Game title" oninput="S.meta.title=this.value;save()">
+  <nav id="tabs"></nav>
+  <span class="spacer"></span>
+  <span id="syncbadge" class="badge b-off" style="cursor:pointer;font-size:11px;padding:3px 9px" onclick="ui.tab='team';render()">Solo</span>
+  <span id="saved"></span>
+  <button onclick="saveFile()" title="Ctrl+S">💾 Save file</button>
+  <button onclick="document.getElementById('openf').click()">📂 Open</button>
+  <button onclick="exportScript()" title="Readable script for writers / voice actors">📜 Export script</button>
+  <button class="danger" onclick="newProject()">New</button>
+  <input type="file" id="openf" accept=".json,application/json" style="display:none" onchange="openFile(this)">
+</header>
+<main id="main"></main>
+<div id="toast"></div>
+
+<script>
+/* =====================================================================
+   StoryForge — a branching-dialogue story editor
+   Data model ("databases"):
+     acts[]        – ordered acts, each with a start node
+     nodes{}       – dialogue nodes (belong to one act), each with choices[]
+     choices[]     – player options: text, target node (any act), condition, effect
+     characters[]  – speakers
+     flags[]       – story variables that choices read (conditions) and write (effects)
+     todos[]       – development to-do list
+   Everything autosaves to the browser; "Save file" writes a .json you own.
+   ===================================================================== */
+const KEY = 'storyforge.v1';
+const TABS = [['story','📖 Story'],['flow','🕸 Flowchart'],['play','▶ Play-test'],['chars','👤 Characters'],['flags','🚩 Flags'],['check','✅ Validate'],['todo','📋 Dev To-Do'],['team','👥 Team']];
+const STATUSES = {todo:'To do',progress:'In progress',redo:'Needs redo',test:'Needs testing',blocked:'Blocked',done:'Done'};
+const PRIOS = {high:'High',med:'Med',low:'Low'};
+
+let S;                                   // project state
+let ui = {tab:'story', act:null, node:null, q:'', play:null, showLocked:true, todoF:{status:'open',cat:'',q:''}};
+let fileHandle = null;
+
+const uid = p => p + '_' + Math.random().toString(36).slice(2, 8);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+
+/* ---------------- persistence ---------------- */
+let saveTimer;
+function save(){
+  S.meta.updated = new Date().toISOString();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ toast('⚠ Autosave failed: ' + e.message); }
+  $('saved').textContent = 'Saving…';
+  if (sync.status === 'live'){ clearTimeout(sync.timer); sync.timer = setTimeout(flushSync, 600); }
+  else { clearTimeout(saveTimer); saveTimer = setTimeout(() => $('saved').textContent = '✓ Autosaved', 400); }
+}
+function persistLocal(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+function load(){
+  try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) { S = null; }
+  if (!S) S = sampleProject();
+  migrate();
+}
+function migrate(){
+  S.meta = S.meta || {title:'Untitled Game'};
+  if (!Array.isArray(S.todos)) S.todos = defaultTodos();
+  ['acts','characters','flags'].forEach(k => { if (!Array.isArray(S[k])) S[k] = []; });
+  S.nodes = S.nodes || {};
+  Object.values(S.nodes).forEach(n => { n.choices = n.choices || []; n.choices.forEach(c => { c.id = c.id || uid('c'); }); });
+  S.todos.forEach((t, i) => { if (typeof t.seq !== 'number') t.seq = i; });
+}
+function download(name, text, type){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type}));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const fname = ext => (S.meta.title || 'story').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_') + '.' + ext;
+async function saveFile(){
+  const data = JSON.stringify(S, null, 2);
+  if (window.showSaveFilePicker){
+    try {
+      if (!fileHandle) fileHandle = await showSaveFilePicker({suggestedName: fname('storyforge.json'), types:[{description:'StoryForge project', accept:{'application/json':['.json']}}]});
+      const w = await fileHandle.createWritable(); await w.write(data); await w.close();
+      toast('Saved to ' + fileHandle.name); return;
+    } catch(e){ if (e.name === 'AbortError') return; fileHandle = null; }
+  }
+  download(fname('storyforge.json'), data, 'application/json'); toast('Downloaded project file');
+}
+function openFile(input){
+  const f = input.files[0]; if (!f) return;
+  f.text().then(t => {
+    const d = JSON.parse(t);
+    if (!d || !Array.isArray(d.acts) || typeof d.nodes !== 'object') throw new Error('Not a StoryForge project file');
+    if (sync.status === 'live' && !confirm('You are connected to a team room.\n\nOpening this file will REPLACE the team’s story for everyone in the room with the contents of “' + f.name + '”.\n\nContinue?')) return;
+    S = d; migrate(); fileHandle = null; ui.act = null; ui.node = null; ui.play = null;
+    save(); render(); toast('Opened ' + f.name);
+  }).catch(e => alert('Could not open file: ' + e.message)).finally(() => input.value = '');
+}
+function newProject(){
+  if (sync.room) return alert('This computer is connected to a team room. Starting a new project would erase the story for everyone.\n\nGo to the 👥 Team tab and choose “Leave room on this computer” first.');
+  if (!confirm('Start a new empty project? Your current project is only kept if you have saved it to a file.')) return;
+  S = blankProject(); fileHandle = null; ui.act = null; ui.node = null; ui.play = null; save(); render();
+}
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2200); }
+
+/* ---------------- helpers ---------------- */
+const curAct = () => S.acts.find(a => a.id === ui.act) || null;
+const actNodes = actId => Object.values(S.nodes).filter(n => n.actId === actId);
+const charOf = id => S.characters.find(c => c.id === id);
+const nodeLabel = n => n ? (n.title || (n.text || '').slice(0, 42) || '(empty node)') : '(missing)';
+const actOf = n => S.acts.find(a => a.id === n.actId);
+function speakerHTML(id){ const c = charOf(id); return c ? `<span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)}` : '<span class="muted">— no speaker —</span>'; }
+function isDead(n){ return !n.ending && n.choices.length === 0; }
+function incoming(id){
+  const out = [];
+  Object.values(S.nodes).forEach(n => n.choices.forEach(c => { if (c.target === id) out.push({from:n, choice:c}); }));
+  return out;
+}
+
+/* ---------------- condition / effect engine ----------------
+   Condition: JS-like boolean, e.g.  trust >= 2 && hasAmulet   |  !corrupt  |  gold > 10 || charm == 3
+   Effect:    statements separated by ; e.g.  trust += 1; hasAmulet = true; gold -= 5; metGuard
+*/
+function evalCond(expr, f){
+  if (!expr || !expr.trim()) return true;
+  if (/[^\w\s<>=!&|().+\-*/]/.test(expr)) return false;
+  let js = expr.replace(/([^<>!=])=(?!=)/g, '$1==')
+               .replace(/\b([A-Za-z_]\w*)\b/g, m => (m === 'true' || m === 'false') ? m : `f[${JSON.stringify(m)}]`);
+  try { return !!Function('f', '"use strict";return (' + js + ')')(f); } catch(e) { return false; }
+}
+function parseVal(t, f){ t = t.trim(); if (t === 'true') return true; if (t === 'false') return false; if (t !== '' && !isNaN(t)) return +t; if (t in f) return f[t]; return t.replace(/^["']|["']$/g, ''); }
+function applyEffect(eff, f){
+  (eff || '').split(';').map(s => s.trim()).filter(Boolean).forEach(s => {
+    const m = s.match(/^([A-Za-z_]\w*)\s*(\+=|-=|=)\s*(.+)$/);
+    if (!m){ if (/^!?[A-Za-z_]\w*$/.test(s)) { s.startsWith('!') ? f[s.slice(1)] = false : f[s] = true; } return; }
+    const v = parseVal(m[3], f);
+    if (m[2] === '=') f[m[1]] = v;
+    else if (m[2] === '+=') f[m[1]] = (+f[m[1]] || 0) + (+v || 0);
+    else f[m[1]] = (+f[m[1]] || 0) - (+v || 0);
+  });
+}
+function identsIn(s){ return ((s || '').match(/\b[A-Za-z_]\w*\b/g) || []).filter(w => w !== 'true' && w !== 'false'); }
+function initialFlags(){
+  const f = {};
+  S.flags.forEach(fl => f[fl.name] = fl.type === 'number' ? (+fl.initial || 0) : (fl.initial === true || fl.initial === 'true'));
+  return f;
+}
+
+/* ---------------- mutations: acts ---------------- */
+function addAct(){
+  const a = {id: uid('act'), title: 'Act ' + (S.acts.length + 1), summary: '', start: null};
+  S.acts.push(a); ui.act = a.id; ui.node = null; save(); render();
+}
+function moveAct(id, d){
+  const i = S.acts.findIndex(a => a.id === id), j = i + d;
+  if (j < 0 || j >= S.acts.length) return;
+  [S.acts[i], S.acts[j]] = [S.acts[j], S.acts[i]]; save(); render();
+}
+function deleteAct(id){
+  const a = S.acts.find(x => x.id === id), n = actNodes(id).length;
+  if (!confirm(`Delete "${a.title}" and its ${n} node(s)? Choices pointing into this act will be left without a destination.`)) return;
+  actNodes(id).forEach(nd => removeNodeRefs(nd.id));
+  S.acts = S.acts.filter(x => x.id !== id);
+  ui.act = S.acts[0]?.id || null; ui.node = null; save(); render();
+}
+function selAct(id){ ui.act = id; const ns = actNodes(id); ui.node = (S.acts.find(a => a.id === id)?.start) || ns[0]?.id || null; render(); }
+
+/* ---------------- mutations: nodes ---------------- */
+function makeNode(actId, title = ''){
+  const n = {id: uid('n'), actId, title, speaker: S.characters[0]?.id || '', text: '', ending: false, endingName: '', notes: '', choices: []};
+  S.nodes[n.id] = n;
+  const a = S.acts.find(x => x.id === actId); if (a && !a.start) a.start = n.id;
+  return n;
+}
+function addNode(){ if (!ui.act) return; const n = makeNode(ui.act); ui.node = n.id; save(); render(); setTimeout(() => $('ed-text')?.focus(), 0); }
+function removeNodeRefs(id){
+  Object.values(S.nodes).forEach(n => n.choices.forEach(c => { if (c.target === id) c.target = ''; }));
+  S.acts.forEach(a => { if (a.start === id) a.start = null; });
+  delete S.nodes[id];
+}
+function deleteNode(id){
+  const inc = incoming(id).length;
+  if (!confirm(`Delete this node?${inc ? `\n${inc} choice(s) point here and will be left without a destination.` : ''}`)) return;
+  removeNodeRefs(id); ui.node = null; save(); render();
+}
+function duplicateNode(id){
+  const o = S.nodes[id], n = JSON.parse(JSON.stringify(o));
+  n.id = uid('n'); n.title = (o.title || 'Node') + ' (copy)'; n.choices.forEach(c => c.id = uid('c'));
+  S.nodes[n.id] = n; ui.node = n.id; save(); render();
+}
+function moveNodeToAct(id, actId){
+  const n = S.nodes[id]; const old = actOf(n);
+  if (old && old.start === id) old.start = null;
+  n.actId = actId; const a = S.acts.find(x => x.id === actId); if (a && !a.start) a.start = id;
+  ui.act = actId; save(); render();
+}
+function setStart(id){ const n = S.nodes[id]; const a = actOf(n); a.start = id; save(); render(); }
+function setNode(id, field, val, full){ S.nodes[id][field] = val; save(); if (full) render(); else refreshList(); }
+function selNode(id){ const n = S.nodes[id]; if (!n) return; ui.node = id; ui.act = n.actId; ui.tab = 'story'; render(); }
+
+/* ---------------- mutations: choices ---------------- */
+function addChoice(nid){ S.nodes[nid].choices.push({id: uid('c'), text: '', target: '', cond: '', effect: ''}); save(); render(); }
+function setChoice(nid, cid, field, val, full){ const c = S.nodes[nid].choices.find(x => x.id === cid); c[field] = val; save(); if (full) render(); else refreshList(); }
+function delChoice(nid, cid){ const n = S.nodes[nid]; n.choices = n.choices.filter(c => c.id !== cid); save(); render(); }
+function moveChoice(nid, cid, d){
+  const a = S.nodes[nid].choices, i = a.findIndex(c => c.id === cid), j = i + d;
+  if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; save(); render();
+}
+function newLinkedNode(nid, cid){
+  const src = S.nodes[nid], c = src.choices.find(x => x.id === cid);
+  const n = makeNode(src.actId, c.text ? 'After: ' + c.text.slice(0, 30) : '');
+  n.speaker = src.speaker; c.target = n.id; ui.node = n.id; save(); render();
+  setTimeout(() => $('ed-text')?.focus(), 0);
+}
+
+/* ---------------- rendering ---------------- */
+function render(){
+  if (!ui.act || !S.acts.find(a => a.id === ui.act)) ui.act = S.acts[0]?.id || null;
+  if (ui.node && !S.nodes[ui.node]) ui.node = null;
+  if (!ui.node && ui.act) ui.node = curAct()?.start || actNodes(ui.act)[0]?.id || null;
+  $('gtitle').value = S.meta.title || '';
+  document.title = (S.meta.title || 'Untitled') + ' — StoryForge';
+  $('tabs').innerHTML = TABS.map(([k, l]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" onclick="ui.tab='${k}';render()">${l}${k === 'check' ? issueBadge() : ''}</button>`).join('');
+  const m = $('main');
+  m.style.flexDirection = ui.tab === 'flow' ? 'column' : 'row';
+  m.innerHTML = ({story: renderStory, flow: renderFlow, play: renderPlay, chars: renderChars, flags: renderFlags, check: renderCheck, todo: renderTodo, team: renderTeam})[ui.tab]();
+  sync.pendingRender = false;
+  paintSyncBadge(); paintPresence(); ping();
+}
+function issueBadge(){ const e = validate().filter(i => i.sev === 'error').length; return e ? ` <span class="badge b-bad">${e}</span>` : ''; }
+
+/* ----- Story tab ----- */
+function renderStory(){
+  const act = curAct();
+  const acts = S.acts.map((a, i) => `
+    <div class="item ${a.id === ui.act ? 'sel' : ''}" onclick="selAct('${a.id}')">
+      <div class="itemtitle">${i + 1}. ${esc(a.title)}</div>
+      <div class="muted small">${actNodes(a.id).length} nodes · ${actNodes(a.id).filter(n => n.ending).length} endings</div>
+      ${a.id === ui.act ? `<div class="row" style="margin-top:5px" onclick="event.stopPropagation()">
+        <button class="xs" onclick="moveAct('${a.id}',-1)" title="Move up">▲</button>
+        <button class="xs" onclick="moveAct('${a.id}',1)" title="Move down">▼</button>
+        <span class="spacer"></span><button class="xs danger" onclick="deleteAct('${a.id}')">Delete</button></div>` : ''}
+    </div>`).join('');
+  const mid = act ? `
+    <label class="f" style="margin-top:0">Act title</label>
+    <input value="${esc(act.title)}" oninput="curAct().title=this.value;save()" onchange="render()">
+    <label class="f">Act summary / goal</label>
+    <textarea style="min-height:60px" placeholder="What happens in this act? What must the player feel or learn?" oninput="curAct().summary=this.value;save()">${esc(act.summary)}</textarea>
+    <label class="f">Start node of this act</label>
+    <select onchange="curAct().start=this.value||null;save();render()">
+      <option value="">— none —</option>
+      ${actNodes(act.id).map(n => `<option value="${n.id}" ${n.id === act.start ? 'selected' : ''}>${esc(nodeLabel(n))}</option>`).join('')}
+    </select>
+    <div class="colhead" style="margin-top:14px"><b>Nodes</b><button class="pri xs" onclick="addNode()">+ Node</button></div>
+    <input placeholder="Search text, speaker, title…" value="${esc(ui.q)}" oninput="ui.q=this.value;refreshList()" style="margin-bottom:8px">
+    <div id="nodelist">${renderNodeList()}</div>` : `<div class="empty">Create an act to begin.</div>`;
+  return `
+    <div class="col" style="width:220px"><div class="colhead"><b>Acts</b><button class="xs" onclick="addAct()">+ Act</button></div>${acts}</div>
+    <div class="col" style="width:300px">${mid}</div>
+    <div class="col grow" id="editor">${renderEditor()}</div>`;
+}
+function renderNodeList(){
+  const act = curAct(); if (!act) return '';
+  const q = ui.q.toLowerCase();
+  const ns = actNodes(act.id).filter(n => !q || [n.title, n.text, charOf(n.speaker)?.name, n.id].join(' ').toLowerCase().includes(q));
+  if (!ns.length) return `<div class="muted small">${q ? 'No matches.' : 'No nodes yet — click “+ Node”.'}</div>`;
+  ns.sort((a, b) => (b.id === act.start) - (a.id === act.start));
+  return ns.map(n => `
+    <div class="item ${n.id === ui.node ? 'sel' : ''}" onclick="ui.node='${n.id}';render()">
+      <div class="itemtitle">${n.id === act.start ? '<span class="badge b-start">START</span>' : ''}${n.ending ? '<span class="badge b-end">END</span>' : ''}${isDead(n) ? '<span class="badge b-warn">DEAD END</span>' : ''}${esc(nodeLabel(n))}</div>
+      <div class="small muted">${speakerHTML(n.speaker)} · ${n.choices.length} choice${n.choices.length === 1 ? '' : 's'}</div>
+    </div>`).join('');
+}
+function refreshList(){ const el = $('nodelist'); if (el) el.innerHTML = renderNodeList(); }
+function targetOptions(sel){
+  let h = `<option value="">— no destination —</option>`;
+  if (sel && !S.nodes[sel]) h += `<option value="${esc(sel)}" selected>⚠ missing node ${esc(sel)}</option>`;
+  return h + S.acts.map(a => `<optgroup label="${esc(a.title)}">${actNodes(a.id).map(n => `<option value="${n.id}" ${n.id === sel ? 'selected' : ''}>${esc(nodeLabel(n))}${n.ending ? ' [END]' : ''}</option>`).join('')}</optgroup>`).join('');
+}
+function renderEditor(){
+  const n = S.nodes[ui.node];
+  if (!n) return `<div class="empty">Select a node, or create one with “+ Node”.<br><br><span class="small">A <b>node</b> is one beat of dialogue. Its <b>choices</b> are what the player can pick; each choice leads to another node (in any act).</span></div>`;
+  const act = actOf(n), inc = incoming(n.id);
+  const choices = n.choices.map((c, i) => `
+    <div class="choice">
+      <div class="row">
+        <b class="muted small" style="width:18px">${i + 1}.</b>
+        <input placeholder="Choice text the player sees (blank = “Continue”)" value="${esc(c.text)}" oninput="setChoice('${n.id}','${c.id}','text',this.value)">
+        <button class="xs" onclick="moveChoice('${n.id}','${c.id}',-1)" title="Move up">▲</button>
+        <button class="xs" onclick="moveChoice('${n.id}','${c.id}',1)" title="Move down">▼</button>
+        <button class="xs danger" onclick="delChoice('${n.id}','${c.id}')" title="Delete choice">✕</button>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <span class="small muted" style="white-space:nowrap">Leads to →</span>
+        <select onchange="setChoice('${n.id}','${c.id}','target',this.value,true)">${targetOptions(c.target)}</select>
+        ${c.target && S.nodes[c.target] ? `<button class="xs" onclick="selNode('${c.target}')">Go</button>` : `<button class="xs pri" onclick="newLinkedNode('${n.id}','${c.id}')" title="Create a new node and link this choice to it">+ New node</button>`}
+      </div>
+      <div class="grid">
+        <input placeholder="Condition (optional) e.g. trust >= 2 && hasAmulet" value="${esc(c.cond)}" oninput="setChoice('${n.id}','${c.id}','cond',this.value)" title="Choice only appears/unlocks when this is true">
+        <input placeholder="Effect (optional) e.g. trust += 1; metGuard = true" value="${esc(c.effect)}" oninput="setChoice('${n.id}','${c.id}','effect',this.value)" title="Changes flags when the player picks this">
+      </div>
+    </div>`).join('');
+  return `
+    <div class="row" style="margin-bottom:6px">
+      <h2 style="margin:0;flex:1">${esc(nodeLabel(n))}</h2>
+      ${act && act.start !== n.id ? `<button class="xs" onclick="setStart('${n.id}')">Make act start</button>` : '<span class="badge b-start">ACT START</span>'}
+      <button class="xs" onclick="ui.play=null;startPlay('${n.id}');ui.tab='play';render()">▶ Play from here</button>
+      <button class="xs" onclick="duplicateNode('${n.id}')">Duplicate</button>
+      <button class="xs danger" onclick="deleteNode('${n.id}')">Delete</button>
+    </div>
+    <div class="small muted">ID <code>${n.id}</code> — use this ID to reference the line from your game engine.</div>
+    <div id="presence-note"></div>
+    <div class="row" style="gap:10px">
+      <div style="flex:2"><label class="f">Node title (for you, not shown to player)</label><input value="${esc(n.title)}" placeholder="e.g. Guard asks for papers" oninput="setNode('${n.id}','title',this.value)"></div>
+      <div style="flex:1"><label class="f">Speaker</label><select onchange="setNode('${n.id}','speaker',this.value,true)"><option value="">— none —</option>${S.characters.map(c => `<option value="${c.id}" ${c.id === n.speaker ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+      <div style="flex:1"><label class="f">Act</label><select onchange="moveNodeToAct('${n.id}',this.value)">${S.acts.map(a => `<option value="${a.id}" ${a.id === n.actId ? 'selected' : ''}>${esc(a.title)}</option>`).join('')}</select></div>
+    </div>
+    <label class="f">Dialogue / narration</label>
+    <textarea id="ed-text" style="min-height:120px" placeholder="What is said or described here…" oninput="setNode('${n.id}','text',this.value)">${esc(n.text)}</textarea>
+    <div class="row" style="margin-top:10px;gap:14px">
+      <label class="row small" style="cursor:pointer"><input type="checkbox" ${n.ending ? 'checked' : ''} onchange="setNode('${n.id}','ending',this.checked,true)"> This node is an <b>ending</b></label>
+      ${n.ending ? `<input style="flex:1" placeholder="Ending name, e.g. “The Exile”" value="${esc(n.endingName)}" oninput="setNode('${n.id}','endingName',this.value)">` : ''}
+    </div>
+    <h3>Player choices (${n.choices.length})</h3>
+    ${choices || `<div class="muted small" style="margin-bottom:8px">${n.ending ? 'Ending nodes don’t need choices.' : 'No choices yet — this is a dead end. Add at least one (a single choice with blank text acts as “Continue”).'}</div>`}
+    <button onclick="addChoice('${n.id}')">+ Add choice</button>
+    <label class="f" style="margin-top:16px">Writer notes (direction, mood, animation, VO notes…)</label>
+    <textarea style="min-height:60px" oninput="setNode('${n.id}','notes',this.value)">${esc(n.notes)}</textarea>
+    <h3>Comes from (${inc.length})</h3>
+    ${inc.length ? inc.map(r => `<div class="small" style="margin-bottom:3px"><a class="link" onclick="selNode('${r.from.id}')">${esc(nodeLabel(r.from))}</a> <span class="muted">(${esc(actOf(r.from)?.title)}) via “${esc(r.choice.text || 'Continue')}”</span></div>`).join('')
+      : `<div class="small muted">${act && act.start === n.id ? 'This is the act’s start node.' : 'Nothing links here yet — players can’t reach this node.'}</div>`}`;
+}
+
+/* ----- Flowchart tab ----- */
+function layoutAct(act){
+  const ns = actNodes(act.id), inAct = new Set(ns.map(n => n.id)), depth = {};
+  // column = longest path from the start (ignoring loops), so the chart reads left → right
+  const back = new Set(), seen = {}, order = [];
+  const dfs = id => {
+    seen[id] = 1;
+    S.nodes[id].choices.forEach(c => {
+      if (!inAct.has(c.target)) return;
+      if (seen[c.target] === 1) back.add(id + '>' + c.target); else if (!seen[c.target]) dfs(c.target);
+    });
+    seen[id] = 2; order.push(id);
+  };
+  if (act.start && inAct.has(act.start)){ dfs(act.start); depth[act.start] = 0; }
+  order.reverse().forEach(id => S.nodes[id].choices.forEach(c => {
+    if (inAct.has(c.target) && !back.has(id + '>' + c.target)) depth[c.target] = Math.max(depth[c.target] ?? 0, depth[id] + 1);
+  }));
+  const maxD = Math.max(-1, ...Object.values(depth));
+  const cols = {};
+  ns.forEach(n => { const d = n.id in depth ? depth[n.id] : maxD + 1; (cols[d] = cols[d] || []).push(n); });
+  const pos = {}, CW = 290, RH = 125;
+  let maxRows = 0;
+  Object.entries(cols).forEach(([d, list]) => { maxRows = Math.max(maxRows, list.length); list.forEach((n, r) => pos[n.id] = {x: 30 + d * CW, y: 30 + r * RH, orphan: !(n.id in depth)}); });
+  const nCols = Object.keys(cols).length;
+  return {ns, pos, W: Math.max(600, 30 + nCols * CW + 60), H: Math.max(300, 30 + maxRows * RH + 30)};
+}
+function renderFlow(){
+  const act = curAct();
+  const bar = `<div class="flowbar"><b>Act</b><select onchange="ui.act=this.value;render()">${S.acts.map(a => `<option value="${a.id}" ${a.id === ui.act ? 'selected' : ''}>${esc(a.title)}</option>`).join('')}</select>
+    <span class="small muted">Columns = steps from the act’s start. Dashed boxes on the right can’t be reached from the start. Click a box to edit it.</span></div>`;
+  if (!act) return bar + `<div class="empty">No acts yet.</div>`;
+  const {ns, pos, W, H} = layoutAct(act);
+  if (!ns.length) return bar + `<div class="empty">This act has no nodes yet.</div>`;
+  let paths = '', labels = '';
+  // merge choices that share the same source → target into one edge
+  const edges = {};
+  ns.forEach(n => n.choices.forEach(c => {
+    if (!pos[c.target]) return;
+    const k = n.id + '>' + c.target;
+    (edges[k] = edges[k] || {from: n.id, to: c.target, list: []}).list.push(c);
+  }));
+  Object.values(edges).forEach(e => {
+    const s = pos[e.from], t = pos[e.to];
+    let d, lx, ly, dashed = false;
+    if (t.x === s.x){              // same column: loop out the right-hand side
+      const x = s.x + 210, y1 = s.y + 48, y2 = t.y + 48, bulge = 50 + Math.abs(y2 - y1) * 0.15;
+      d = `M${x},${y1} C${x + bulge},${y1} ${x + bulge},${y2} ${x},${y2}`; lx = x + bulge * 0.75 + 4; ly = (y1 + y2) / 2;
+    } else {
+      const x1 = s.x + 210, y1 = s.y + 48, x2 = t.x, y2 = t.y + 48;
+      dashed = x2 < s.x;           // jumps backwards (loops)
+      d = dashed ? `M${x1},${y1} C${x1 + 90},${y1} ${x2 - 90},${y2} ${x2},${y2}` : `M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2},${y2}`;
+      lx = (x1 + x2) / 2; ly = (y1 + y2) / 2 - 4;
+    }
+    const cond = e.list.some(c => c.cond);
+    paths += `<path d="${d}" fill="none" stroke="${cond ? '#f0b54a' : '#5b6478'}" stroke-width="1.6" ${dashed ? 'stroke-dasharray="5 4"' : ''} marker-end="url(#ah)"/>`;
+    const lt = e.list.map(c => c.text || 'Continue').join(' / '); const short = lt.length > 26 ? lt.slice(0, 25) + '…' : lt;
+    labels += `<text x="${lx}" y="${ly}" text-anchor="${t.x === s.x ? 'start' : 'middle'}" font-size="10.5" fill="#c3c9d6" stroke="#14161b" stroke-width="3" paint-order="stroke"><title>${esc(lt)}</title>${esc(short)}${cond ? ' 🔒' : ''}</text>`;
+  });
+  const boxes = ns.map(n => {
+    const p = pos[n.id];
+    const cross = n.choices.filter(c => c.target && S.nodes[c.target] && S.nodes[c.target].actId !== act.id).map(c => `↗ ${esc(actOf(S.nodes[c.target])?.title)}`);
+    const cls = [n.id === act.start ? 'start' : '', n.ending ? 'end' : '', isDead(n) ? 'dead' : '', p.orphan ? 'orphan' : ''].join(' ');
+    return `<div class="fnode ${cls}" style="left:${p.x}px;top:${p.y}px" onclick="selNode('${n.id}')" title="${esc(n.text)}">
+      <div class="t">${n.id === act.start ? '<span class="badge b-start">START</span>' : ''}${n.ending ? '<span class="badge b-end">END</span>' : ''}${isDead(n) ? '<span class="badge b-warn">DEAD END</span>' : ''}${esc(nodeLabel(n))}</div>
+      <div class="small">${speakerHTML(n.speaker)}</div>
+      <div class="x">${esc(n.text)}</div>
+      ${cross.length ? `<div class="small" style="color:var(--info)">${cross.join(' ')}</div>` : ''}
+    </div>`;
+  }).join('');
+  return bar + `<div class="flowwrap"><div class="flowcanvas" style="width:${W}px;height:${H}px">
+    <svg width="${W}" height="${H}"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7a8399"/></marker></defs>${paths}${labels}</svg>
+    ${boxes}</div></div>`;
+}
+
+/* ----- Play-test tab ----- */
+function startPlay(nodeId){ ui.play = {node: nodeId, flags: initialFlags(), log: [], undo: []}; }
+function playChoose(i){
+  const p = ui.play, n = S.nodes[p.node], c = n.choices[i];
+  if (!c || !evalCond(c.cond, p.flags) || !S.nodes[c.target]) return;
+  p.undo.push({node: p.node, flags: {...p.flags}, logLen: p.log.length});
+  p.log.push({node: n.id, choice: c.text || 'Continue'});
+  applyEffect(c.effect, p.flags);
+  p.node = c.target; render();
+  setTimeout(() => { const s = document.querySelector('.stage'); s && s.scrollIntoView({block:'nearest'}); }, 0);
+}
+function playBack(){ const p = ui.play, u = p.undo.pop(); if (!u) return; p.node = u.node; p.flags = u.flags; p.log.length = u.logLen; render(); }
+function setPlayFlag(k, v){ const fl = S.flags.find(f => f.name === k); ui.play.flags[k] = fl && fl.type === 'number' ? +v : v === 'true'; render(); }
+function renderPlay(){
+  const starts = S.acts.filter(a => a.start && S.nodes[a.start]);
+  const startSel = `<select id="pstart" style="width:auto">${starts.map(a => `<option value="${a.start}">${esc(a.title)} (start)</option>`).join('')}</select>
+    <button class="pri" onclick="startPlay($('pstart').value);render()">▶ Start</button>`;
+  if (!ui.play || !S.nodes[ui.play.node])
+    return `<div class="col grow"><div class="playmain"><h2>Play-test</h2><p class="muted">Walk through the story exactly as a player would. Conditions and effects are live, so you can check that flags unlock the right choices.</p>
+      ${starts.length ? `<div class="row">${startSel}</div>` : '<div class="muted">No act has a start node yet.</div>'}</div></div>`;
+  const p = ui.play, n = S.nodes[p.node], ch = charOf(n.speaker);
+  const opts = n.choices.map((c, i) => {
+    const ok = evalCond(c.cond, p.flags), dest = S.nodes[c.target];
+    if (!ok && !ui.showLocked) return '';
+    const meta = [c.cond ? `requires: ${esc(c.cond)}` : '', c.effect ? `effect: ${esc(c.effect)}` : '', !dest ? '⚠ no destination' : (dest.actId !== n.actId ? `→ ${esc(actOf(dest)?.title)}` : '')].filter(Boolean).join(' · ');
+    return `<button class="pchoice ${ok && dest ? '' : 'locked'}" onclick="playChoose(${i})">${ok ? '' : '🔒 '}${esc(c.text || 'Continue ›')}${meta ? `<span class="meta">${meta}</span>` : ''}</button>`;
+  }).join('');
+  const log = p.log.map(l => { const ln = S.nodes[l.node]; return `<div class="logline"><b>${esc(charOf(ln?.speaker)?.name || '')}</b> ${esc((ln?.text || '').slice(0, 140))}<br>→ <i>${esc(l.choice)}</i></div>`; }).join('');
+  const flagRows = S.flags.map(f => `<tr><td>${esc(f.name)}</td><td>${f.type === 'number'
+      ? `<input type="number" value="${p.flags[f.name] ?? 0}" onchange="setPlayFlag('${esc(f.name)}',this.value)" style="width:80px">`
+      : `<select onchange="setPlayFlag('${esc(f.name)}',this.value)"><option ${p.flags[f.name] ? 'selected' : ''}>true</option><option ${!p.flags[f.name] ? 'selected' : ''}>false</option></select>`}</td></tr>`).join('');
+  const extra = Object.keys(p.flags).filter(k => !S.flags.some(f => f.name === k)).map(k => `<tr><td>${esc(k)} <span class="badge b-warn">undeclared</span></td><td>${esc(p.flags[k])}</td></tr>`).join('');
+  return `<div class="col grow"><div class="playmain">
+      <div class="row" style="margin-bottom:10px">${startSel}<button onclick="playBack()" ${p.undo.length ? '' : 'disabled'}>↶ Back</button>
+        <label class="row small" style="margin-left:auto"><input type="checkbox" ${ui.showLocked ? 'checked' : ''} onchange="ui.showLocked=this.checked;render()"> show locked choices</label></div>
+      ${log}
+      <div class="stage">
+        <div class="small muted">${esc(actOf(n)?.title)} · <a class="link" onclick="selNode('${n.id}')">edit this node</a></div>
+        <div class="speaker" style="color:${esc(ch?.color || 'var(--text)')}">${esc(ch?.name || '')}</div>
+        <div class="txt">${esc(n.text) || '<span class="muted">(no text)</span>'}</div>
+      </div>
+      ${n.ending ? `<div class="card" style="text-align:center"><div class="badge b-end">ENDING</div><h2 style="margin:8px 0">${esc(n.endingName || 'Unnamed ending')}</h2><button class="pri" onclick="startPlay($('pstart').value);render()">Play again</button></div>` : (opts || `<div class="card" style="border-color:var(--warn)">⚠ Dead end — this node has ${n.choices.length ? 'no available choices with the current flags' : 'no choices'}. <a class="link" onclick="selNode('${n.id}')">Fix it</a></div>`)}
+    </div></div>
+    <div class="col" style="width:270px;border-left:1px solid var(--line);border-right:0">
+      <h3 style="margin-top:0">Flags (editable)</h3>
+      <table>${flagRows}${extra}</table>${!S.flags.length ? '<div class="small muted">No flags defined.</div>' : ''}
+      <h3>Path</h3><div class="small muted">${p.log.length} choices made</div>
+    </div>`;
+}
+
+/* ----- Characters tab ----- */
+function addChar(){ S.characters.push({id: uid('ch'), name: 'New character', color: '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '8'), role: '', notes: ''}); save(); render(); }
+function setChar(id, k, v, full){ S.characters.find(c => c.id === id)[k] = v; save(); if (full) render(); }
+function delChar(id){
+  const used = Object.values(S.nodes).filter(n => n.speaker === id).length;
+  if (!confirm(used ? `This character speaks in ${used} node(s). Delete anyway? Those nodes will have no speaker.` : 'Delete this character?')) return;
+  Object.values(S.nodes).forEach(n => { if (n.speaker === id) n.speaker = ''; });
+  S.characters = S.characters.filter(c => c.id !== id); save(); render();
+}
+function renderChars(){
+  return `<div class="col grow"><div class="colhead"><h2 style="margin:0">Characters</h2><button class="pri" onclick="addChar()">+ Character</button></div>
+    <div class="cards">${S.characters.map(c => {
+      const lines = Object.values(S.nodes).filter(n => n.speaker === c.id);
+      const words = lines.reduce((s, n) => s + (n.text.trim() ? n.text.trim().split(/\s+/).length : 0), 0);
+      return `<div class="card">
+        <div class="row"><input type="color" value="${esc(c.color)}" onchange="setChar('${c.id}','color',this.value,true)"><input value="${esc(c.name)}" oninput="setChar('${c.id}','name',this.value)" style="font-weight:600"><button class="xs danger" onclick="delChar('${c.id}')">✕</button></div>
+        <label class="f">Role</label><input value="${esc(c.role)}" placeholder="e.g. Mentor, antagonist, love interest" oninput="setChar('${c.id}','role',this.value)">
+        <label class="f">Bio · motivation · voice · arc</label><textarea oninput="setChar('${c.id}','notes',this.value)">${esc(c.notes)}</textarea>
+        <div class="small muted" style="margin-top:6px">${lines.length} lines · ${words} words${lines.length ? ` · <a class="link" onclick="ui.tab='story';ui.act=null;ui.q=${esc(JSON.stringify(c.name))};ui.act=S.nodes['${lines[0].id}'].actId;render()">find lines</a>` : ''}</div>
+      </div>`; }).join('')}</div></div>`;
+}
+
+/* ----- Flags tab ----- */
+function addFlag(){ S.flags.push({id: uid('f'), name: 'newFlag' + (S.flags.length + 1), type: 'bool', initial: false, desc: ''}); save(); render(); }
+function setFlag(id, k, v, full){ const f = S.flags.find(x => x.id === id); f[k] = v; if (k === 'type') f.initial = v === 'number' ? 0 : false; save(); if (full) render(); }
+function delFlag(id){ S.flags = S.flags.filter(f => f.id !== id); save(); render(); }
+function flagUses(name){ let n = 0; Object.values(S.nodes).forEach(nd => nd.choices.forEach(c => { if (identsIn(c.cond).includes(name) || identsIn(c.effect).includes(name)) n++; })); return n; }
+function renderFlags(){
+  return `<div class="col grow" style="max-width:1000px"><div class="colhead"><h2 style="margin:0">Story flags & variables</h2><button class="pri" onclick="addFlag()">+ Flag</button></div>
+    <p class="muted small">Flags remember what the player did. Choices <b>read</b> them in conditions (<code>trust >= 2 && hasAmulet</code>, <code>!corrupt</code>) and <b>write</b> them in effects (<code>trust += 1; hasAmulet = true; corrupt = false</code>).</p>
+    <table><tr><th>Name</th><th>Type</th><th>Starts as</th><th>What it tracks</th><th>Used in</th><th></th></tr>
+    ${S.flags.map(f => `<tr>
+      <td><input value="${esc(f.name)}" onchange="setFlag('${f.id}','name',this.value.replace(/\\W/g,''),true)"></td>
+      <td><select onchange="setFlag('${f.id}','type',this.value,true)"><option value="bool" ${f.type === 'bool' ? 'selected' : ''}>true/false</option><option value="number" ${f.type === 'number' ? 'selected' : ''}>number</option></select></td>
+      <td>${f.type === 'number' ? `<input type="number" value="${esc(f.initial)}" onchange="setFlag('${f.id}','initial',+this.value)" style="width:80px">` : `<select onchange="setFlag('${f.id}','initial',this.value==='true')"><option ${f.initial ? 'selected' : ''}>true</option><option ${!f.initial ? 'selected' : ''}>false</option></select>`}</td>
+      <td><input value="${esc(f.desc)}" placeholder="e.g. How much Mira trusts the player" oninput="setFlag('${f.id}','desc',this.value)"></td>
+      <td class="small muted">${flagUses(f.name)} choice(s)</td>
+      <td><button class="xs danger" onclick="delFlag('${f.id}')">✕</button></td></tr>`).join('')}</table>
+    ${!S.flags.length ? '<div class="empty">No flags yet.</div>' : ''}</div>`;
+}
+
+/* ----- Validate tab ----- */
+function validate(){
+  const out = [], add = (sev, msg, node) => out.push({sev, msg, node});
+  const declared = new Set(S.flags.map(f => f.name));
+  S.acts.forEach(a => {
+    if (!a.start) add('error', `“${a.title}” has no start node.`);
+    else if (!S.nodes[a.start]) add('error', `“${a.title}” start node is missing.`);
+  });
+  const reach = new Set(), first = S.acts[0]?.start, q = first && S.nodes[first] ? [first] : [];
+  q.forEach(x => reach.add(x));
+  while (q.length){ const id = q.shift(); S.nodes[id].choices.forEach(c => { if (S.nodes[c.target] && !reach.has(c.target)){ reach.add(c.target); q.push(c.target); } }); }
+  Object.values(S.nodes).forEach(n => {
+    if (!S.acts.some(a => a.id === n.actId)) add('error', 'Node belongs to a deleted act.', n.id);
+    if (!n.text.trim()) add('warn', 'Node has no dialogue text.', n.id);
+    if (isDead(n)) add('warn', 'Dead end: not an ending and has no choices.', n.id);
+    if (n.ending && n.choices.length) add('info', 'Ending node also has choices (they will be ignored by most runtimes).', n.id);
+    if (!n.speaker) add('info', 'No speaker set.', n.id);
+    if (first && !reach.has(n.id)) add('warn', `Unreachable from the game’s start (first act’s start node).`, n.id);
+    if (!n.ending && n.choices.length && n.choices.every(c => c.cond)) add('warn', 'Every choice has a condition — player may get stuck if none are true.', n.id);
+    n.choices.forEach((c, i) => {
+      if (!c.target) add('error', `Choice ${i + 1} (“${c.text || 'Continue'}”) has no destination.`, n.id);
+      else if (!S.nodes[c.target]) add('error', `Choice ${i + 1} points to a node that no longer exists.`, n.id);
+      if (c.cond && /[^\w\s<>=!&|().+\-*/]/.test(c.cond)) add('error', `Choice ${i + 1} condition has invalid characters: ${c.cond}`, n.id);
+      [...identsIn(c.cond), ...identsIn(c.effect)].forEach(v => { if (!declared.has(v) && isNaN(v)) add('warn', `Choice ${i + 1} uses undeclared flag “${v}”.`, n.id); });
+    });
+    if (n.choices.length > 1 && new Set(n.choices.map(c => c.target)).size === 1) add('info', 'All choices lead to the same node — fine for flavour, but the choice has no consequence unless it sets a flag.', n.id);
+  });
+  return out;
+}
+function renderCheck(){
+  const issues = validate(), order = {error: 0, warn: 1, info: 2};
+  issues.sort((a, b) => order[a.sev] - order[b.sev]);
+  const cls = {error: 'b-bad', warn: 'b-warn', info: 'b-info'};
+  const ns = Object.values(S.nodes);
+  const words = t => t.trim() ? t.trim().split(/\s+/).length : 0;
+  const totalW = ns.reduce((s, n) => s + words(n.text) + n.choices.reduce((x, c) => x + words(c.text), 0), 0);
+  const perAct = S.acts.map(a => { const an = actNodes(a.id); return `<tr><td>${esc(a.title)}</td><td>${an.length}</td><td>${an.reduce((s, n) => s + n.choices.length, 0)}</td><td>${an.filter(n => n.ending).length}</td><td>${an.reduce((s, n) => s + words(n.text), 0)}</td></tr>`; }).join('');
+  return `<div class="col grow" style="max-width:1100px">
+    <h2>Story health</h2>
+    <div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-bottom:10px">
+      ${[['Acts', S.acts.length], ['Nodes', ns.length], ['Choices', ns.reduce((s, n) => s + n.choices.length, 0)], ['Endings', ns.filter(n => n.ending).length], ['Words', totalW], ['Read time', Math.ceil(totalW / 200) + ' min*']].map(([k, v]) => `<div class="card"><div class="muted small">${k}</div><div style="font-size:22px;font-weight:700">${v}</div></div>`).join('')}
+    </div>
+    <div class="small muted">*one path reads much shorter than this — total words across all branches ÷ 200 wpm.</div>
+    <h3>Per act</h3><table><tr><th>Act</th><th>Nodes</th><th>Choices</th><th>Endings</th><th>Words</th></tr>${perAct}</table>
+    <h3>Issues (${issues.filter(i => i.sev === 'error').length} errors · ${issues.filter(i => i.sev === 'warn').length} warnings · ${issues.filter(i => i.sev === 'info').length} notes)</h3>
+    ${issues.length ? issues.map(i => `<div class="issue"><span class="badge ${cls[i.sev]}">${i.sev.toUpperCase()}</span><span style="flex:1">${esc(i.msg)}${i.node ? ` <span class="muted small">— ${esc(nodeLabel(S.nodes[i.node]))}</span>` : ''}</span>${i.node ? `<button class="xs" onclick="selNode('${i.node}')">Fix →</button>` : ''}</div>`).join('') : '<div class="card" style="border-color:var(--good)">✓ No issues found.</div>'}
+  </div>`;
+}
+
+/* ----- Dev To-Do tab ----- */
+function todoCats(){ return [...new Set(S.todos.map(t => t.cat))]; }
+function addTodo(){
+  const cat = ui.todoF.cat || prompt('Category for the new task:', todoCats()[0] || 'General'); if (!cat) return;
+  S.todos.unshift({id: uid('t'), cat, text: '', status: 'todo', prio: 'med', notes: '', seq: -Date.now()}); ui.todoF.status = 'open'; save(); render();
+  setTimeout(() => document.querySelector('.todo .ttext')?.focus(), 0);
+}
+function setTodo(id, k, v, full){ S.todos.find(t => t.id === id)[k] = v; save(); if (full) render(); }
+function delTodo(id){ S.todos = S.todos.filter(t => t.id !== id); save(); render(); }
+function exportTodo(){
+  let md = `# ${S.meta.title} — Development To-Do\n\n`;
+  todoCats().forEach(cat => {
+    md += `## ${cat}\n\n`;
+    S.todos.filter(t => t.cat === cat).forEach(t => md += `- [${t.status === 'done' ? 'x' : ' '}] ${t.text}  _(${STATUSES[t.status]}, ${PRIOS[t.prio]} priority)_${t.notes ? ` — ${t.notes}` : ''}\n`);
+    md += '\n';
+  });
+  download(fname('todo.md'), md, 'text/markdown');
+}
+function renderTodo(){
+  const F = ui.todoF, done = S.todos.filter(t => t.status === 'done').length, total = S.todos.length;
+  const prioRank = {high: 0, med: 1, low: 2};
+  const list = S.todos.filter(t => (F.status === 'all' || (F.status === 'open' ? t.status !== 'done' : t.status === F.status)) && (!F.cat || t.cat === F.cat) && (!F.q || (t.text + ' ' + t.notes).toLowerCase().includes(F.q.toLowerCase())));
+  const cats = todoCats().filter(c => list.some(t => t.cat === c));
+  const counts = Object.keys(STATUSES).map(s => `<span class="small muted" style="margin-right:12px">${STATUSES[s]}: <b style="color:var(--text)">${S.todos.filter(t => t.status === s).length}</b></span>`).join('');
+  return `<div class="col grow" style="max-width:1200px">
+    <div class="colhead"><h2 style="margin:0">Game development to-do</h2><div class="row"><button onclick="exportTodo()">Export .md</button><button class="pri" onclick="addTodo()">+ Task</button></div></div>
+    <div class="row" style="margin-bottom:4px"><div class="progress" style="flex:1"><div style="width:${total ? done / total * 100 : 0}%"></div></div><span class="small">${done}/${total} done</span></div>
+    <div style="margin:6px 0 10px">${counts}</div>
+    <div class="row" style="margin-bottom:10px">
+      <select style="width:auto" onchange="ui.todoF.status=this.value;render()">${[['open', 'All open'], ['all', 'Everything'], ...Object.entries(STATUSES)].map(([k, v]) => `<option value="${k}" ${F.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <select style="width:auto" onchange="ui.todoF.cat=this.value;render()"><option value="">All categories</option>${todoCats().map(c => `<option ${F.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+      <input placeholder="Search tasks…" value="${esc(F.q)}" onchange="ui.todoF.q=this.value;render()" style="max-width:260px">
+    </div>
+    ${cats.map(cat => `<h3>${esc(cat)} <span class="muted" style="text-transform:none">(${S.todos.filter(t => t.cat === cat && t.status === 'done').length}/${S.todos.filter(t => t.cat === cat).length})</span></h3>
+      <table class="todo">${list.filter(t => t.cat === cat).sort((a, b) => prioRank[a.prio] - prioRank[b.prio]).map(t => `<tr class="st-${t.status}">
+        <td style="width:130px"><select onchange="setTodo('${t.id}','status',this.value,true)">${Object.entries(STATUSES).map(([k, v]) => `<option value="${k}" ${t.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+        <td style="width:70px"><select onchange="setTodo('${t.id}','prio',this.value,true)">${Object.entries(PRIOS).map(([k, v]) => `<option value="${k}" ${t.prio === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+        <td><input class="ttext" value="${esc(t.text)}" placeholder="Describe the task" oninput="setTodo('${t.id}','text',this.value)"></td>
+        <td style="width:30%"><input value="${esc(t.notes)}" placeholder="notes / owner / link" oninput="setTodo('${t.id}','notes',this.value)"></td>
+        <td style="width:30px"><button class="xs danger" onclick="delTodo('${t.id}')">✕</button></td></tr>`).join('')}</table>`).join('') || '<div class="empty">No tasks match this filter.</div>'}
+  </div>`;
+}
+
+/* ---------------- script export ---------------- */
+function exportScript(){
+  let md = `# ${S.meta.title}\n\n_Exported from StoryForge ${new Date().toLocaleString()}_\n\n`;
+  S.acts.forEach((a, ai) => {
+    md += `\n---\n\n## Act ${ai + 1}: ${a.title}\n\n${a.summary ? a.summary + '\n\n' : ''}`;
+    const ns = actNodes(a.id).sort((x, y) => (y.id === a.start) - (x.id === a.start));
+    ns.forEach(n => {
+      md += `### [${n.id}] ${n.title || ''}${n.id === a.start ? '  (ACT START)' : ''}${n.ending ? `  (ENDING: ${n.endingName || 'unnamed'})` : ''}\n\n`;
+      md += `**${(charOf(n.speaker)?.name || 'NARRATION').toUpperCase()}:** ${n.text}\n\n`;
+      if (n.notes) md += `> _Note: ${n.notes}_\n\n`;
+      n.choices.forEach((c, i) => { const t = S.nodes[c.target]; md += `${i + 1}. "${c.text || 'Continue'}" → [${c.target || '—'}] ${t ? nodeLabel(t) : '(no destination)'}${c.cond ? `  · _if_ \`${c.cond}\`` : ''}${c.effect ? `  · _do_ \`${c.effect}\`` : ''}\n`; });
+      md += '\n';
+    });
+  });
+  download(fname('script.md'), md, 'text/markdown'); toast('Script exported');
+}
+
+/* =====================================================================
+   TEAM SYNC — free real-time collaboration through Google Firebase (Firestore)
+   Each act / node / character / flag / to-do is its own document in
+   rooms/<roomCode>/<collection>/<id>, so two people editing different
+   nodes never overwrite each other. Same node at the same time = last
+   save wins. The room code is the password; keep invite codes private.
+   ===================================================================== */
+const SYNC_KEY = 'storyforge.sync', BASE_KEY = 'storyforge.syncbase';
+const FB_URL = 'https://www.gstatic.com/firebasejs/10.12.2/';
+const COLS = ['meta', 'acts', 'nodes', 'characters', 'flags', 'todos'];
+const ORDERED = ['acts', 'characters', 'flags'];
+const sync = {cfg: null, room: null, name: '', pending: null, status: 'off', msg: '', db: null, root: '', unsubs: [], last: {}, peers: {},
+  timer: null, pingTimer: null, lastPing: '', pendingRender: false, flushing: false, flushAgain: false,
+  clientId: (() => { try { let c = localStorage.getItem('storyforge.client'); if (!c){ c = 'cl' + Math.random().toString(36).slice(2, 12); localStorage.setItem('storyforge.client', c); } return c; } catch(e){ return 'cl' + Math.random().toString(36).slice(2, 12); } })()};
+
+function stable(v){
+  if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}';
+  return JSON.stringify(v === undefined ? null : v);
+}
+function hsh(s){ let h = 2166136261; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + '.' + s.length; }
+const hashMap = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, hsh(stable(v))]));
+
+function loadSyncSettings(){
+  try {
+    const s = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null');
+    if (s){ sync.cfg = s.cfg || null; sync.room = s.room || null; sync.name = s.name || ''; sync.pending = s.pending || null; }
+    sync.last = JSON.parse(localStorage.getItem(BASE_KEY) || '{}');
+  } catch(e){}
+}
+function storeSyncSettings(){ try { localStorage.setItem(SYNC_KEY, JSON.stringify({cfg: sync.cfg, room: sync.room, name: sync.name, pending: sync.pending})); } catch(e){} }
+function storeBase(){ try { localStorage.setItem(BASE_KEY, JSON.stringify(sync.last)); } catch(e){} }
+
+function livePeers(){ const now = Date.now(), o = {}; Object.entries(sync.peers).forEach(([k, p]) => { if (p && now - (p.ts || 0) < 100000) o[k] = p; }); return o; }
+function setSync(status, msg = ''){ sync.status = status; sync.msg = msg; paintSyncBadge(); if (ui.tab === 'team' && !isEditing()) render(); }
+function paintSyncBadge(){
+  const b = $('syncbadge'); if (!b) return;
+  const peers = Object.values(livePeers());
+  const map = {off: ['b-off', 'Solo'], connecting: ['b-info', 'Connecting…'], live: ['b-start', '● Live' + (peers.length ? ` · ${peers.length + 1} online` : '')], error: ['b-bad', '⚠ Sync problem']};
+  const [cls, txt] = map[sync.status];
+  b.className = 'badge ' + cls; b.textContent = txt;
+  b.title = sync.status === 'live' ? 'Online: ' + [(sync.name || 'you') + ' (you)', ...peers.map(p => p.name)].join(', ') : (sync.msg || 'Not shared — click to set up team editing');
+}
+function paintPresence(){
+  const el = $('presence-note'); if (!el) return;
+  const here = Object.values(livePeers()).filter(p => p.node && p.node === ui.node && p.tab === 'story');
+  el.innerHTML = here.length ? `<div class="badge b-warn" style="margin-top:6px">✎ ${here.map(p => esc(p.name)).join(', ')} ${here.length > 1 ? 'are' : 'is'} also editing this node — if you both change the same box, the last save wins</div>` : '';
+}
+function isEditing(){ const a = document.activeElement; return !!a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !['checkbox', 'color', 'file', 'button', 'number'].includes(a.type))); }
+function remoteRender(){ if (isEditing()){ sync.pendingRender = true; refreshList(); paintSyncBadge(); } else render(); }
+document.addEventListener('focusout', () => setTimeout(() => { if (sync.pendingRender && !isEditing()) render(); }, 60));
+
+function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not download Firebase. Are you connected to the internet?')); document.head.appendChild(s); }); }
+async function fbInit(){
+  if (!window.firebase){ await loadScript(FB_URL + 'firebase-app-compat.js'); await loadScript(FB_URL + 'firebase-firestore-compat.js'); }
+  const name = 'sf-' + sync.cfg.projectId;
+  let app = firebase.apps.find(a => a.name === name);
+  if (!app){
+    app = firebase.initializeApp(sync.cfg, name);
+    const db = app.firestore();
+    try { db.settings({experimentalAutoDetectLongPolling: true}); } catch(e){}
+    return db;
+  }
+  return app.firestore();
+}
+function friendlyError(e){
+  const c = e && e.code || '';
+  if (c === 'permission-denied' || c === 'firestore/permission-denied') return 'Firebase refused access. Check that the Firestore security rules from the setup guide are pasted and published.';
+  if (c === 'unavailable' || c === 'firestore/unavailable') return 'Cannot reach Firebase right now (offline?). Your edits are kept on this computer and will sync when you reconnect.';
+  if (c === 'resource-exhausted' || c === 'firestore/resource-exhausted') return 'The free Firebase daily limit was reached. Syncing resumes tomorrow; keep working — edits are kept locally.';
+  return (e && e.message) || String(e);
+}
+
+// Every document the project is made of, keyed "collection/id"
+function docMap(){
+  const m = {'meta/project': {title: S.meta.title || ''}};
+  ORDERED.forEach(col => S[col].forEach((x, i) => { x.order = i; m[col + '/' + x.id] = x; }));
+  Object.values(S.nodes).forEach(n => m['nodes/' + n.id] = n);
+  S.todos.forEach(t => m['todos/' + t.id] = t);
+  return m;
+}
+function stateFromDocs(docs){
+  const list = col => Object.entries(docs).filter(([k]) => k.startsWith(col + '/')).map(([k, v]) => ({...v, id: k.slice(col.length + 1)}));
+  S.meta.title = (docs['meta/project'] && docs['meta/project'].title) || S.meta.title;
+  ORDERED.forEach(col => S[col] = list(col).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)));
+  S.nodes = {}; list('nodes').forEach(n => { n.choices = n.choices || []; S.nodes[n.id] = n; });
+  S.todos = list('todos').sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
+}
+function applyDoc(k, v){
+  const i0 = k.indexOf('/'), col = k.slice(0, i0), id = k.slice(i0 + 1);
+  if (col === 'meta'){ if (v && v.title) S.meta.title = v.title; return; }
+  if (col === 'nodes'){ if (v) S.nodes[id] = {...v, id, choices: v.choices || []}; else delete S.nodes[id]; return; }
+  const arr = S[col], i = arr.findIndex(x => x.id === id);
+  if (!v){ if (i >= 0) arr.splice(i, 1); return; }
+  const item = {...v, id};
+  if (i >= 0) arr[i] = item; else arr.push(item);
+}
+
+async function flushSync(){
+  if (sync.status !== 'live') return;
+  if (sync.flushing){ sync.flushAgain = true; return; }
+  sync.flushing = true;
+  try {
+    const m = docMap(), ops = [];
+    for (const [k, v] of Object.entries(m)){ const h = hsh(stable(v)); if (sync.last[k] !== h) ops.push([k, v, h]); }
+    for (const k of Object.keys(sync.last)) if (!(k in m)) ops.push([k, null, undefined]);
+    for (let i = 0; i < ops.length; i += 400){
+      const chunk = ops.slice(i, i + 400), prev = {}, b = sync.db.batch();
+      chunk.forEach(([k, v, h]) => {
+        prev[k] = sync.last[k];
+        const ref = sync.db.doc(sync.root + '/' + k);
+        if (v){ b.set(ref, JSON.parse(JSON.stringify(v))); sync.last[k] = h; } else { b.delete(ref); delete sync.last[k]; }
+      });
+      try { await b.commit(); }
+      catch(e){ Object.entries(prev).forEach(([k, h]) => { if (h === undefined) delete sync.last[k]; else sync.last[k] = h; }); throw e; }
+    }
+    storeBase();
+    $('saved').textContent = ops.length ? '✓ Synced' : $('saved').textContent;
+    if (sync.status !== 'live') setSync('live');
+  } catch(e){ console.error(e); setSync('error', friendlyError(e)); }
+  finally { sync.flushing = false; if (sync.flushAgain){ sync.flushAgain = false; flushSync(); } }
+}
+
+function onColSnap(col, snap){
+  let changed = false;
+  const local = hashMap(docMap());   // also refreshes .order on ordered lists
+  snap.docChanges().forEach(ch => {
+    if (ch.doc.metadata && ch.doc.metadata.hasPendingWrites) return;       // our own write echoing back
+    const k = col + '/' + ch.doc.id, base = sync.last[k];
+    if (ch.type === 'removed'){
+      if (base === undefined) return;
+      delete sync.last[k];
+      if (local[k] === base){ applyDoc(k, null); changed = true; }         // untouched here → follow the deletion
+      return;
+    }
+    const d = ch.doc.data(), rh = hsh(stable(d));
+    if (base === rh) return;
+    if (local[k] !== undefined && base !== undefined && local[k] !== base) return;  // our unsent edit wins; flush will overwrite
+    sync.last[k] = rh;
+    if (local[k] === rh) return;
+    applyDoc(k, d); changed = true;
+  });
+  if (changed){
+    if (ORDERED.includes(col)) S[col].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    if (col === 'todos') S.todos.sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
+    persistLocal(); remoteRender();
+  }
+  storeBase();
+}
+function subscribe(){
+  sync.unsubs.forEach(u => u()); sync.unsubs = [];
+  COLS.forEach(col => sync.unsubs.push(sync.db.collection(sync.root + '/' + col).onSnapshot(s => onColSnap(col, s), e => setSync('error', friendlyError(e)))));
+  sync.unsubs.push(sync.db.collection(sync.root + '/presence').onSnapshot(s => {
+    sync.peers = {}; s.forEach(d => { if (d.id !== sync.clientId) sync.peers[d.id] = d.data(); });
+    paintSyncBadge(); paintPresence(); if (ui.tab === 'team' && !isEditing()) render();
+  }, () => {}));
+}
+function ping(force){
+  if (sync.status !== 'live' || !sync.db) return;
+  const sig = ui.node + '|' + ui.tab + '|' + sync.name;
+  if (!force && sig === sync.lastPing) return;
+  sync.lastPing = sig;
+  sync.db.doc(sync.root + '/presence/' + sync.clientId).set({name: sync.name || 'Someone', node: ui.node || '', tab: ui.tab, ts: Date.now()}).catch(() => {});
+}
+function teardown(){
+  sync.unsubs.forEach(u => u()); sync.unsubs = []; clearInterval(sync.pingTimer); clearTimeout(sync.timer);
+  if (sync.db && sync.root) sync.db.doc(sync.root + '/presence/' + sync.clientId).delete().catch(() => {});
+  sync.peers = {};
+}
+
+async function connect(mode){
+  teardown(); setSync('connecting');
+  try {
+    sync.db = await fbInit();
+    sync.root = 'rooms/' + sync.room;
+    const remote = {};
+    await Promise.all(COLS.map(async col => { const qs = await sync.db.collection(sync.root + '/' + col).get(); qs.forEach(d => remote[col + '/' + d.id] = d.data()); }));
+    if (mode === 'join' && !remote['meta/project']) throw new Error('That team room is empty. Check the invite code, or ask whoever made the room to open StoryForge once so the story uploads.');
+    const local = docMap(), L = hashMap(local), R = hashMap(remote);
+    if (mode === 'join') stateFromDocs(remote);
+    else if (mode === 'resume'){
+      // three-way merge per document: base = what this computer last saw in the room
+      const B = sync.last, merged = {};
+      new Set([...Object.keys(L), ...Object.keys(R)]).forEach(k => {
+        const l = L[k], r = R[k], b = B[k];
+        if (l !== undefined && r !== undefined) merged[k] = (l !== b && r === b) ? local[k] : remote[k];
+        else if (l !== undefined){ if (b === undefined || l !== b) merged[k] = local[k]; }
+        else if (b === undefined || r !== b) merged[k] = remote[k];
+      });
+      stateFromDocs(merged);
+    }
+    sync.last = R; sync.pending = null; storeSyncSettings();
+    sync.status = 'live'; sync.msg = '';
+    persistLocal();
+    await flushSync();
+    subscribe();
+    sync.pingTimer = setInterval(() => { ping(true); paintSyncBadge(); }, 45000);
+    ping(true);
+    if (!ui.act || !S.acts.find(a => a.id === ui.act)) { ui.act = null; ui.node = null; }
+    render();
+    if (mode !== 'resume') toast(mode === 'create' ? 'Team room created — share the invite code' : 'Joined the team room');
+  } catch(e){ console.error(e); setSync('error', friendlyError(e)); }
+}
+
+function parseConfig(t){
+  const o = {}; let m; const re = /["']?(\w+)["']?\s*:\s*["']([^"']+)["']/g;
+  while ((m = re.exec(t))) o[m[1]] = m[2];
+  if (!o.apiKey || !o.projectId) throw new Error('Could not find apiKey and projectId in what you pasted. Copy the whole firebaseConfig { … } block from the Firebase console.');
+  const c = {apiKey: o.apiKey, authDomain: o.authDomain || o.projectId + '.firebaseapp.com', projectId: o.projectId};
+  if (o.appId) c.appId = o.appId;
+  return c;
+}
+function randomRoom(){ const a = new Uint8Array(18); crypto.getRandomValues(a); return Array.from(a, x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); }
+const inviteCode = () => 'SF1-' + btoa(JSON.stringify({c: sync.cfg, r: sync.room}));
+function parseInvite(code){ const d = JSON.parse(atob(code.trim().replace(/^SF1-/, '').replace(/\s+/g, ''))); if (!d.c || !d.c.projectId || !d.r) throw new Error('bad'); return d; }
+
+function createRoom(){
+  let cfg; try { cfg = parseConfig($('fbcfg').value); } catch(e){ return alert(e.message); }
+  sync.cfg = cfg; sync.name = $('cr-name').value.trim() || 'Writer'; sync.room = randomRoom(); sync.last = {}; sync.pending = 'create';
+  storeSyncSettings(); connect('create');
+}
+function joinRoom(){
+  let inv; try { inv = parseInvite($('join-code').value); } catch(e){ return alert('That invite code is not valid. Ask for it again and paste the whole thing (it starts with SF1-).'); }
+  if (!confirm('Joining replaces the story on this computer with the team’s story.\n\nIf you want to keep what is here, cancel and click 💾 Save file first.\n\nJoin now?')) return;
+  sync.cfg = inv.c; sync.room = inv.r; sync.name = $('jn-name').value.trim() || 'Writer'; sync.last = {}; sync.pending = 'join';
+  storeSyncSettings(); connect('join');
+}
+function leaveRoom(){
+  if (!confirm('Stop syncing on this computer?\n\nThe story stays here as a local copy. The team room and everyone else are not affected, and you can re-join later with the invite code.')) return;
+  teardown(); sync.room = null; sync.pending = null; sync.last = {}; storeSyncSettings(); storeBase(); setSync('off'); render();
+}
+function copyInvite(){ navigator.clipboard.writeText(inviteCode()).then(() => toast('Invite code copied'), () => { $('invite').select(); toast('Press Ctrl+C to copy'); }); }
+
+function renderTeam(){
+  const st = sync.status;
+  if (sync.room){
+    const peers = Object.values(livePeers());
+    const badge = {connecting: '<span class="badge b-info">CONNECTING</span>', live: '<span class="badge b-start">LIVE</span>', error: '<span class="badge b-bad">PROBLEM</span>', off: '<span class="badge b-off">OFF</span>'}[st];
+    return `<div class="col grow" style="max-width:860px">
+      <h2>Team room</h2>
+      <div class="card">${badge} ${st === 'live' ? 'Every change is saved for the whole team within a couple of seconds.' : esc(sync.msg)}
+        <div class="small muted" style="margin-top:6px">Firebase project <code>${esc(sync.cfg && sync.cfg.projectId)}</code></div>
+        ${st === 'error' ? `<div class="row" style="margin-top:8px"><button class="pri" onclick="connect(sync.pending || 'resume')">Try again</button></div>` : ''}</div>
+      <div class="card"><b>Invite a teammate</b>
+        <p class="small muted">Send this code privately (Discord DM, WhatsApp, email). Anyone who has it can read <b>and edit</b> the story. They open StoryForge → 👥 Team → “Join a team”.</p>
+        <textarea id="invite" readonly style="min-height:64px;font-family:Consolas,monospace;font-size:12px">${esc(inviteCode())}</textarea>
+        <div class="row" style="margin-top:6px"><button class="pri" onclick="copyInvite()">Copy invite code</button></div></div>
+      <div class="card"><b>Online now</b>
+        <ul style="margin:6px 0 0;padding-left:18px">
+          <li>${esc(sync.name || 'You')} <span class="muted small">(you)</span></li>
+          ${peers.map(p => `<li>${esc(p.name)} <span class="muted small">— ${p.node && S.nodes[p.node] && p.tab === 'story' ? 'editing “' + esc(nodeLabel(S.nodes[p.node])) + '”' : 'on ' + esc(p.tab || 'StoryForge')}</span></li>`).join('')}
+        </ul>
+        <label class="f" for="sync-name">Your name (shown to teammates)</label>
+        <input id="sync-name" value="${esc(sync.name)}" onchange="sync.name=this.value.trim();storeSyncSettings();ping(true)" style="max-width:300px"></div>
+      <div class="card"><b>Backups</b><p class="small muted">The team story lives in Firebase, and every member also keeps a copy in their browser. Still download a backup now and then (or after big writing sessions) — and that same file is what Unreal loads.</p>
+        <div class="row"><button onclick="saveFile()">💾 Download backup / Unreal file</button><span class="spacer"></span><button class="danger" onclick="leaveRoom()">Leave room on this computer</button></div></div>
+    </div>`;
+  }
+  return `<div class="col grow" style="max-width:980px">
+    <h2>Write together</h2>
+    <p class="muted">Right now this story only lives on this computer. Connect a free Google Firebase database and everyone you invite edits the same story live, from any computer. No accounts needed for teammates — just an invite code.</p>
+    <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(380px,1fr))">
+      <div class="card"><h3 style="margin-top:0">Join a team</h3>
+        <p class="small muted">Someone already set it up and sent you an invite code.</p>
+        <label class="f" for="jn-name">Your name</label><input id="jn-name" placeholder="e.g. Sam" value="${esc(sync.name)}">
+        <label class="f" for="join-code">Invite code</label><textarea id="join-code" style="min-height:70px;font-family:Consolas,monospace;font-size:12px" placeholder="SF1-…"></textarea>
+        <div class="row" style="margin-top:8px"><button class="pri" onclick="joinRoom()">Join team</button></div></div>
+      <div class="card"><h3 style="margin-top:0">Create a team room (once)</h3>
+        <p class="small muted">One person does this. Follow <b>TEAM-SETUP.md</b> (next to this file) to make a free Firebase project — about 10 minutes — then paste its config here. Your current story is uploaded as the starting point.</p>
+        <label class="f" for="cr-name">Your name</label><input id="cr-name" placeholder="e.g. Alex" value="${esc(sync.name)}">
+        <label class="f" for="fbcfg">Firebase config</label><textarea id="fbcfg" style="min-height:120px;font-family:Consolas,monospace;font-size:12px" placeholder='const firebaseConfig = {\n  apiKey: "AIza…",\n  authDomain: "my-game.firebaseapp.com",\n  projectId: "my-game",\n  …\n};'>${sync.cfg ? esc(JSON.stringify(sync.cfg, null, 2)) : ''}</textarea>
+        <div class="row" style="margin-top:8px"><button class="pri" onclick="createRoom()">Create room &amp; upload this story</button></div></div>
+    </div></div>`;
+}
+
+/* ---------------- default data ---------------- */
+function blankProject(){
+  const a = {id: uid('act'), title: 'Act 1', summary: '', start: null};
+  return {meta: {title: 'Untitled Game', app: 'StoryForge', format: 1}, characters: [{id: 'ch_nar', name: 'Narrator', color: '#9aa1b1', role: 'Narration', notes: ''}], flags: [], acts: [a], nodes: {}, todos: defaultTodos()};
+}
+function sampleProject(){
+  const N = (id, actId, speaker, title, text, ch = [], extra = {}) => ({id, actId, speaker, title, text, ending: false, endingName: '', notes: '',
+    choices: ch.map(([t, target, cond = '', effect = '']) => ({id: uid('c'), text: t, target, cond, effect})), ...extra});
+  const nodes = [
+    N('n_wake','act_1','ch_nar','Wake in the ashes','Smoke fills your lungs. The village of Emberfall is burning, and an old woman is pulling at your sleeve.',[['','n_mira']]),
+    N('n_mira','act_1','ch_mira','Mira pleads','"The mark on your hand… so it is true. You are the one the prophecy spoke of. Please — help me get the children out."',[['"I\'ll help. Show me where they are."','n_help','','trust += 1; savedChildren = true'],['"I\'m nobody\'s chosen one. I\'m leaving."','n_flee','','trust -= 1'],['"What prophecy?"','n_prophecy']]),
+    N('n_prophecy','act_1','ch_mira','The prophecy','"One marked by fire will choose the fate of the realm. There is no time — the roof is falling!"',[['Help her','n_help','','trust += 1; savedChildren = true'],['Run','n_flee','','trust -= 1']]),
+    N('n_help','act_1','ch_nar','Saving the children','You carry two children through the flames. Mira presses a warm amulet into your palm.',[['Take the amulet','n_act1_end','','hasAmulet = true'],['Refuse it','n_act1_end']]),
+    N('n_flee','act_1','ch_nar','Fleeing','You escape into the forest. Behind you, the screams fade.',[['','n_act1_end']]),
+    N('n_act1_end','act_1','ch_nar','Dawn on the road','By dawn, Emberfall is ash. The road north is the only road left.',[['Go north','n_gate']]),
+    N('n_gate','act_2','ch_guard','The city gate','"Halt. Nobody enters Highmoor without a reason."',[['Show the amulet','n_gate_amulet','hasAmulet'],['"Mira of Emberfall sent me."','n_gate_trust','trust >= 1'],['Bribe the guard','n_gate_bribe'],['Turn back','n_end_exile']]),
+    N('n_gate_amulet','act_2','ch_guard','Guard recognises the amulet','The guard pales. "That is the Elder\'s sigil. Go — quickly."',[['Enter the city','n_city']]),
+    N('n_gate_trust','act_2','ch_guard','Name-drop Mira','"Mira? …Fine. But I\'m watching you."',[['Enter the city','n_city']]),
+    N('n_gate_bribe','act_2','ch_guard','Bribe','He pockets the coin and looks away.',[['Enter the city','n_city','','corrupt = true']]),
+    N('n_city','act_2','ch_nar','Highmoor (unwritten)','TODO: write the Act 2 city hub.',[], {notes: 'Hub node — branches back together here. Reference savedChildren and corrupt later.'}),
+    N('n_end_exile','act_2','ch_nar','Exile ending','You walk away from the prophecy, and the realm falls without you.',[],{ending: true, endingName: 'The Exile'}),
+  ];
+  return {
+    meta: {title: 'Emberfall (sample)', app: 'StoryForge', format: 1},
+    characters: [
+      {id: 'ch_nar', name: 'Narrator', color: '#9aa1b1', role: 'Narration', notes: ''},
+      {id: 'ch_mira', name: 'Elder Mira', color: '#f0b54a', role: 'Mentor', notes: 'Village elder. Believes in the prophecy; tests the player’s compassion.'},
+      {id: 'ch_guard', name: 'Gate Guard', color: '#7aa2ff', role: 'Gatekeeper', notes: 'Tired, cynical, bribable.'},
+    ],
+    flags: [
+      {id: 'f1', name: 'trust', type: 'number', initial: 0, desc: 'How much Mira trusts the player'},
+      {id: 'f2', name: 'savedChildren', type: 'bool', initial: false, desc: 'Player saved the children in Act 1'},
+      {id: 'f3', name: 'hasAmulet', type: 'bool', initial: false, desc: 'Player accepted the Elder’s amulet'},
+      {id: 'f4', name: 'corrupt', type: 'bool', initial: false, desc: 'Player used bribery'},
+    ],
+    acts: [
+      {id: 'act_1', title: 'Act 1 — The Burning', summary: 'Inciting incident: the village burns; the player learns they bear the mark. First moral choice.', start: 'n_wake'},
+      {id: 'act_2', title: 'Act 2 — Highmoor', summary: 'The player reaches the city. Earlier choices open different ways in.', start: 'n_gate'},
+      {id: 'act_3', title: 'Act 3 — (unwritten)', summary: '', start: null},
+    ],
+    nodes: Object.fromEntries(nodes.map(n => [n.id, n])),
+    todos: defaultTodos(),
+  };
+}
+function defaultTodos(){
+  const T = [
+    ['Story & Narrative', [
+      ['Write the core premise / logline (one paragraph)', 'high'],
+      ['Define theme, tone and target audience', 'high'],
+      ['Outline every act: goal, conflict, turning point, how it ends', 'high'],
+      ['Decide the branching structure: how many major branches, and where they reconverge', 'high'],
+      ['List every ending and what the player must do to unlock each', 'high'],
+      ['Write character bios, motivations and arcs for the main cast', 'med'],
+      ['World / lore bible: places, factions, history, rules of magic/tech', 'med'],
+      ['First draft of every act', 'high'],
+      ['Second-pass edit for consistency, character voice and pacing', 'med', 'redo'],
+      ['Check that every major choice has a visible consequence later', 'high', 'test'],
+    ]],
+    ['Dialogue & Branching', [
+      ['Write a dialogue style guide (voice per character, max line length)', 'med'],
+      ['Decide choice rules: max options per node, timed choices?, show locked options?', 'high'],
+      ['Define all story flags and a naming convention', 'high'],
+      ['Clear all errors in StoryForge “Validate” before each milestone', 'high', 'test'],
+      ['Play-test every path to every ending in StoryForge “Play-test”', 'high', 'test'],
+      ['Freeze node IDs once lines go to voice-over / translation', 'med'],
+    ]],
+    ['Game Design', [
+      ['Write the Game Design Document (GDD)', 'high'],
+      ['Define the core gameplay loop (what the player does minute to minute)', 'high'],
+      ['Define how dialogue choices affect gameplay (stats, relationships, items, access)', 'high'],
+      ['Design progression (levels, skills, items, unlocks)', 'med'],
+      ['Design save system rules (checkpoints vs save anywhere, multiple slots)', 'med'],
+      ['Difficulty & economy balancing', 'med', 'test'],
+    ]],
+    ['Programming', [
+      ['Choose engine (Unity / Godot / Unreal / other) and create the project', 'high'],
+      ['Set up version control (Git + Git LFS for big assets) and backups', 'high'],
+      ['Dialogue runtime that loads the StoryForge .json export', 'high'],
+      ['Flag system: conditions & effects matching StoryForge syntax', 'high'],
+      ['Save / load (current node, flags, inventory, position)', 'high'],
+      ['Player controller & input handling (keyboard, mouse, controller)', 'high'],
+      ['Scene / level loading and transitions between acts', 'med'],
+      ['Pause menu and settings menu (graphics, audio, controls)', 'med'],
+      ['Debug tools: jump to node, set flags, skip dialogue, teleport', 'med'],
+      ['Error logging and crash reporting', 'low'],
+    ]],
+    ['Art', [
+      ['Define art style; mood boards and style guide', 'high'],
+      ['Concept art for main characters', 'med'],
+      ['Dialogue portraits with expressions (neutral, happy, angry, sad…)', 'med'],
+      ['Environment art for each act', 'med'],
+      ['UI art: dialogue box, choice buttons, icons, fonts', 'med'],
+      ['Character animations (idle, walk, talk, emotes)', 'med'],
+      ['VFX (fire, magic, hits, ambience)', 'low'],
+    ]],
+    ['Audio', [
+      ['Music: main theme and a track per act / mood', 'med'],
+      ['Sound effects list and implementation', 'med'],
+      ['UI sounds (choice hover/select, text blips)', 'low'],
+      ['Decide voice acting scope (none / key scenes / full); casting & recording', 'med'],
+      ['Audio mix and volume balancing pass', 'low', 'test'],
+    ]],
+    ['UI / UX', [
+      ['Dialogue box: speaker name, portrait, text speed, auto-advance', 'high'],
+      ['Choice selection that works with mouse, keyboard and controller', 'high'],
+      ['Dialogue history / backlog', 'med'],
+      ['Skip / fast-forward already-seen text', 'med'],
+      ['Main menu, settings, credits screens', 'med'],
+      ['Tutorial / onboarding for first 5 minutes', 'med'],
+    ]],
+    ['Level Design', [
+      ['Block out levels / scenes for each act', 'med'],
+      ['Place story triggers that start conversations', 'med'],
+      ['Lighting and polish pass', 'low'],
+    ]],
+    ['Accessibility', [
+      ['Subtitles and adjustable text size', 'high'],
+      ['Colour-blind-safe UI (never rely on colour alone)', 'med'],
+      ['Remappable controls', 'med'],
+      ['Option to turn off timed choices', 'med'],
+    ]],
+    ['QA & Testing', [
+      ['Write a test plan / checklist per act', 'high'],
+      ['Set up a bug tracker (GitHub Issues, Trello, Jira, HacknPlan…)', 'high'],
+      ['Test every branch and ending in-engine (not just in StoryForge)', 'high', 'test'],
+      ['Test save/load at every act boundary and mid-dialogue', 'high', 'test'],
+      ['Edge cases: quitting mid-dialogue, spamming input, alt-tab, resolution changes', 'med', 'test'],
+      ['Performance on minimum-spec hardware', 'med', 'test'],
+      ['External playtests with a feedback survey', 'high', 'test'],
+    ]],
+    ['Localization', [
+      ['Keep all text external (no hard-coded strings in code)', 'high'],
+      ['Decide target languages', 'low'],
+      ['Test UI with longer languages (German, etc.) for text overflow', 'low', 'test'],
+    ]],
+    ['Build & Release', [
+      ['Automated builds for each target platform', 'med'],
+      ['Pick platforms / stores (Steam, itch.io, consoles, mobile) and read their requirements', 'med'],
+      ['Store page: capsule art, screenshots, trailer, description', 'med'],
+      ['Age rating (IARC / PEGI / ESRB as needed)', 'low'],
+      ['Release checklist and day-one patch plan', 'med'],
+    ]],
+    ['Marketing & Community', [
+      ['Vertical slice / demo for feedback and pitching', 'high'],
+      ['Devlog and social media presence', 'low'],
+      ['Press kit', 'low'],
+      ['Community space (Discord, etc.)', 'low'],
+    ]],
+    ['Business & Legal', [
+      ['Licences for every asset, font, plugin and music track', 'high'],
+      ['Credits list (keep it updated as you go)', 'med'],
+      ['Budget, schedule and milestones', 'med'],
+    ]],
+  ];
+  const out = [];
+  T.forEach(([cat, items]) => items.forEach(([text, prio, status]) => out.push({id: uid('t'), cat, text, status: status || 'todo', prio, notes: ''})));
+  return out;
+}
+
+/* ---------------- boot ---------------- */
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's'){ e.preventDefault(); saveFile(); } });
+window.addEventListener('beforeunload', () => { persistLocal(); if (sync.status === 'live'){ flushSync(); if (sync.db) sync.db.doc(sync.root + '/presence/' + sync.clientId).delete().catch(() => {}); } });
+load(); loadSyncSettings(); persistLocal(); render();
+if (sync.room && sync.cfg) connect(sync.pending || 'resume');
+</script>
+</body>
+</html>
