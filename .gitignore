@@ -1,0 +1,4 @@
+# The story and the team room password must never land in this public repo.
+*.storyforge.json
+.storyforge/
+config.json
